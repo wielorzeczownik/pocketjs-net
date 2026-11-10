@@ -51,6 +51,35 @@ static void test_parses_minimal_request(void) {
   request_free(&parsed);
 }
 
+static void test_limits_response_by_kind(void) {
+  parsed_request parsed;
+  TEST_ASSERT_EQUAL_INT(0, parse(REQUEST_PREFIX ",\"maxBytes\":999999999}", &parsed));
+  TEST_ASSERT_FALSE(parsed.is_image);
+  TEST_ASSERT_EQUAL_UINT(REQUEST_MAX_RESPONSE_BYTES, parsed.max_body_bytes);
+  request_free(&parsed);
+  TEST_ASSERT_EQUAL_INT(0, parse(REQUEST_PREFIX ",\"image\":{}}", &parsed));
+  TEST_ASSERT_TRUE(parsed.is_image);
+  TEST_ASSERT_EQUAL_UINT(REQUEST_DEFAULT_IMAGE_BYTES, parsed.max_body_bytes);
+  TEST_ASSERT_EQUAL_INT(IMAGE_PIXELS_AUTOMATIC, parsed.image_pixels);
+  request_free(&parsed);
+  TEST_ASSERT_EQUAL_INT(
+    0,
+    parse(REQUEST_PREFIX ",\"maxBytes\":999999999,\"image\":{\"maxSide\":128,\"psm\":3}}", &parsed)
+  );
+  TEST_ASSERT_EQUAL_UINT(REQUEST_MAX_IMAGE_BYTES, parsed.max_body_bytes);
+  TEST_ASSERT_EQUAL_UINT(128, parsed.image_max_side);
+  TEST_ASSERT_EQUAL_INT(IMAGE_PIXELS_8888, parsed.image_pixels);
+  request_free(&parsed);
+}
+
+static void test_rejects_malformed_image_options(void) {
+  TEST_ASSERT_TRUE(is_rejected(REQUEST_PREFIX ",\"image\":true}"));
+  TEST_ASSERT_TRUE(is_rejected(REQUEST_PREFIX ",\"image\":{\"maxSide\":-1}}"));
+  TEST_ASSERT_TRUE(is_rejected(REQUEST_PREFIX ",\"image\":{\"psm\":2}}"));
+  TEST_ASSERT_TRUE(is_rejected(REQUEST_PREFIX ",\"image\":{\"psm\":3.5}}"));
+  TEST_ASSERT_TRUE(is_rejected(REQUEST_PREFIX ",\"image\":{\"psm\":\"3\"}}"));
+}
+
 static void test_parses_limits_and_headers(void) {
   parsed_request parsed;
   TEST_ASSERT_EQUAL_INT(
@@ -161,6 +190,8 @@ int main(void) {
   RUN_TEST(test_host_leaves_out_everything_else);
   RUN_TEST(test_parses_minimal_request);
   RUN_TEST(test_parses_limits_and_headers);
+  RUN_TEST(test_limits_response_by_kind);
+  RUN_TEST(test_rejects_malformed_image_options);
   RUN_TEST(test_rejects_malformed_requests);
   RUN_TEST(test_accepts_maximum_header_count);
   RUN_TEST(test_rejects_too_many_headers);

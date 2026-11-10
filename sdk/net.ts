@@ -12,7 +12,8 @@ import { createRoot } from 'solid-js';
 //   <id>.in        request body, written before <id>.req
 //   <id>.req       request as JSON, the loader reads and removes it
 //   <id>.body      response body, written while downloading
-//   <id>.res       {error, status, bodyBytes, head}, appears last, so the body is complete
+//   <id>.img       decoded texture of an image request, replaces the body
+//   <id>.res       {error, status, bodyBytes, head, image}, appears last, so the body is complete
 //   ready          exists while a loader serves this protocol
 //   wifi, connect  Wi-Fi status and the network choice
 const NETWORK_DIRECTORY = 'net/';
@@ -41,6 +42,8 @@ export type NetErrorCode =
   | 'redirect'
   | 'response_too_large'
   | 'protocol'
+  | 'image'
+  | 'http'
   | 'other';
 
 /**
@@ -51,9 +54,14 @@ export class NetError extends Error {
   The reason for the failure.
   */
   readonly code: NetErrorCode;
-  constructor(code: NetErrorCode) {
-    super(`net: ${code}`);
+  /**
+  The HTTP status, for the `http` code only.
+  */
+  readonly status?: number;
+  constructor(code: NetErrorCode, status?: number) {
+    super(status === undefined ? `net: ${code}` : `net: ${code} ${status}`);
     this.code = code;
+    this.status = status;
   }
 }
 
@@ -119,10 +127,38 @@ export interface NetResponse {
   discard(): void;
 }
 
+/**
+Size of a decoded image, as the loader reports it.
+*/
+export interface WireImage {
+  width: number;
+  height: number;
+  textureWidth: number;
+  textureHeight: number;
+}
+
+/**
+What the loader answered, for modules built on top of `fetch`.
+*/
+export interface Delivery {
+  id: number;
+  status: number;
+  head: string;
+  image?: WireImage;
+}
+
+/**
+Image decoding the loader does after the download.
+*/
+export interface WireImageRequest {
+  maxSide: number;
+  psm?: number;
+}
+
 interface Pending {
   id: number;
   giveUpAt: number;
-  resolve: (response: NetResponse) => void;
+  resolve: (delivery: Delivery) => void;
   reject: (error: NetError) => void;
 }
 
@@ -131,6 +167,7 @@ interface WireResult {
   status: number;
   bodyBytes: number;
   head: string;
+  image?: WireImage;
 }
 
 const pending: Pending[] = [];
@@ -174,13 +211,26 @@ function makeResponse(id: number, status: number, head: string): NetResponse {
   };
 }
 
+function removeOutputs(id: number): void {
+  rmSync(`${NETWORK_DIRECTORY}${id}.body`, { force: true });
+  rmSync(`${NETWORK_DIRECTORY}${id}.img`, { force: true });
+}
+
 function settle(request: Pending, resultPath: string): void {
   try {
     const result = file(resultPath).json() as WireResult;
     if (result.error !== 'ok') throw new NetError(result.error);
-    request.resolve(makeResponse(request.id, result.status, result.head));
+    if (typeof result.status !== 'number' || typeof result.head !== 'string') {
+      throw new NetError('protocol');
+    }
+    request.resolve({
+      id: request.id,
+      status: result.status,
+      head: result.head,
+      image: result.image,
+    });
   } catch (error) {
-    rmSync(`${NETWORK_DIRECTORY}${request.id}.body`, { force: true });
+    removeOutputs(request.id);
     request.reject(
       error instanceof NetError ? error : new NetError('protocol')
     );
@@ -200,7 +250,7 @@ function sweepAbandoned(): void {
     const resultPath = `${NETWORK_DIRECTORY}${id}.res`;
     if (!existsSync(resultPath)) continue;
     rmSync(resultPath, { force: true });
-    rmSync(`${NETWORK_DIRECTORY}${id}.body`, { force: true });
+    removeOutputs(id);
     abandoned.delete(id);
   }
 }
@@ -236,15 +286,20 @@ function requestHeaders(options: FetchOptions): Record<string, string> {
 }
 
 /**
-Performs an HTTPS request. Requests run one at a time, in the order they were made.
-
-@returns A promise fulfilled with the response, also for an HTTP error status.
-@throws {NetError} Through the promise, when the request cannot be completed.
+Path of a file the loader left for request `id`, such as `img` or `body`.
 */
-export function fetch(
+export function outputPath(id: number, kind: 'body' | 'img'): string {
+  return `${NETWORK_DIRECTORY}${id}.${kind}`;
+}
+
+/**
+Queues a request for the loader and resolves with its raw answer. Prefer `fetch`.
+*/
+export function send(
   url: string,
-  options: FetchOptions = {}
-): Promise<NetResponse> {
+  options: FetchOptions = {},
+  image?: WireImageRequest
+): Promise<Delivery> {
   return new Promise((resolve, reject) => {
     if (!isNetworkAvailable()) {
       reject(new NetError('unavailable'));
@@ -266,6 +321,7 @@ export function fetch(
       headers: requestHeaders(options),
       timeoutMs: options.timeoutMs ?? 0,
       maxBytes: options.maxBytes ?? 0,
+      image,
     };
     // Renamed once complete, so the loader never reads half a file.
     write(`${NETWORK_DIRECTORY}${id}.part`, JSON.stringify(request));
@@ -279,4 +335,18 @@ export function fetch(
       previous + (options.timeoutMs ?? DEFAULT_TIMEOUT_MS) + ANSWER_MARGIN_MS;
     pending.push({ id, giveUpAt, resolve, reject });
   });
+}
+
+/**
+Performs an HTTPS request. Requests run one at a time, in the order they were made.
+
+@returns A promise fulfilled with the response, also for an HTTP error status.
+@throws {NetError} Through the promise, when the request cannot be completed.
+*/
+export async function fetch(
+  url: string,
+  options: FetchOptions = {}
+): Promise<NetResponse> {
+  const delivery = await send(url, options);
+  return makeResponse(delivery.id, delivery.status, delivery.head);
 }

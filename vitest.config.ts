@@ -11,6 +11,9 @@ export default defineConfig({
     dir: 'tests/sdk',
     alias: {
       '@pocketjs/framework/fs': platform,
+      '@pocketjs/framework/host': platform,
+      '@pocketjs/framework/resource': platform,
+      '@pocketjs/framework/resource-state': platform,
       '@pocketjs/framework/lifecycle': platform,
       'solid-js': platform,
     },

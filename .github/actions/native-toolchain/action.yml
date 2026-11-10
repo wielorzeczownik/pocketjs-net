@@ -3,6 +3,11 @@ description: Installs pspdev and Conan and builds the locked native dependencies
 runs:
   using: composite
   steps:
+    # Building the image libraries from source does not fit next to the runner's preinstalled SDKs.
+    - name: Free disk space
+      shell: bash
+      run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+
     - name: Install system packages
       shell: bash
       run: |
@@ -45,3 +50,4 @@ runs:
       run: |
         conan profile detect --exist-ok
         make deps
+        conan cache clean "*" --build --source --temp

@@ -9,10 +9,12 @@
   },
   "type": "module",
   "exports": {
+    "./image": "./sdk/image.ts",
     "./net": "./sdk/net.ts",
     "./wifi": "./sdk/wifi.ts"
   },
   "files": [
+    "sdk/image.ts",
     "sdk/net.ts",
     "sdk/wifi.ts",
     "runtime/psp",

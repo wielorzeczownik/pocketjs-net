@@ -1,6 +1,7 @@
 #include "mailbox.h"
 
 #include "https.h"
+#include "image.h"
 #include "log.h"
 #include "request.h"
 #include "wifi.h"
@@ -170,14 +171,38 @@ static int write_body(void *context, const unsigned char *bytes, size_t length) 
   return sceIoWrite(*(SceUID *)context, bytes, length) == (int)length ? 0 : -1;
 }
 
-static void write_result(long id, const https_response *response) {
+typedef struct {
+  int is_requested;
+  image_error error;
+  image_size size;
+} image_result;
+
+static void add_image(cJSON *result, const image_result *image) {
+  if (!image->is_requested || image->error != IMAGE_OK) {
+    return;
+  }
+  cJSON *size = cJSON_AddObjectToObject(result, "image");
+  if (size) {
+    cJSON_AddNumberToObject(size, "width", image->size.width);
+    cJSON_AddNumberToObject(size, "height", image->size.height);
+    cJSON_AddNumberToObject(size, "textureWidth", image->size.texture_width);
+    cJSON_AddNumberToObject(size, "textureHeight", image->size.texture_height);
+  }
+}
+
+static void write_result(long id, const https_response *response, const image_result *image) {
   char temporary[MAX_PATH];
   char final_path[MAX_PATH];
   path_of_id(temporary, id, ".tmp");
   path_of_id(final_path, id, ".res");
   cJSON *result = cJSON_CreateObject();
   if (result) {
-    cJSON_AddStringToObject(result, "error", https_error_name(response->error));
+    const char *error = https_error_name(response->error);
+    if (response->error == HTTPS_OK && image->is_requested && image->error != IMAGE_OK) {
+      error = "image";
+    }
+    cJSON_AddStringToObject(result, "error", error);
+    add_image(result, image);
     cJSON_AddNumberToObject(result, "status", response->status);
     cJSON_AddNumberToObject(result, "bodyBytes", response->body_bytes);
     char *head = cJSON_malloc(response->head_length + 1);
@@ -311,9 +336,38 @@ static void apply_connect_request(int network_ok) {
   publish_wifi_status();
 }
 
+static int is_success(int status) {
+  return status >= 200 && status < 300;
+}
+
+static void convert_image(long id, const parsed_request *parsed, image_result *image) {
+  char body_path[MAX_PATH];
+  char image_path[MAX_PATH];
+  path_of_id(body_path, id, ".body");
+  path_of_id(image_path, id, ".img");
+  image_options options = {
+    .max_side = parsed->image_max_side,
+    .pixels = parsed->image_pixels,
+  };
+  u64 started = (u64)sceKernelGetSystemTimeWide();
+  image->error = image_convert(body_path, image_path, &options, &image->size);
+  sceIoRemove(body_path);
+  log_line(
+    "%ld image: %s %ux%u in %ux%u, %ums\n",
+    id,
+    image_error_name(image->error),
+    image->size.width,
+    image->size.height,
+    image->size.texture_width,
+    image->size.texture_height,
+    (unsigned)(((u64)sceKernelGetSystemTimeWide() - started) / 1000)
+  );
+}
+
 static void serve(long id, int network_ok) {
   https_response response;
   memset(&response, 0, sizeof response);
+  image_result image = {.is_requested = 0};
   char path[MAX_PATH];
   path_of_id(path, id, REQUEST_SUFFIX);
   long size = take_file(path, request_data, sizeof request_data);
@@ -361,10 +415,14 @@ static void serve(long id, int network_ok) {
         response.total_milliseconds,
         response.body_bytes
       );
+      image.is_requested = parsed.is_image && response.error == HTTPS_OK;
+      if (image.is_requested && is_success(response.status)) {
+        convert_image(id, &parsed, &image);
+      }
     }
   }
   request_free(&parsed);
-  write_result(id, &response);
+  write_result(id, &response, &image);
 }
 
 // Every scan reads the card and lights its LED, so poll less often when idle.

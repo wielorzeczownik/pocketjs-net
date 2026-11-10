@@ -12,15 +12,16 @@ The loader relies on behavior of the generic PocketJS runtime that is not an off
 
 ```text
 .
-├── core/              Wi-Fi, HTTPS over curl, KIRK randomness, clock, console model, request parser
+├── core/              Wi-Fi, HTTPS over curl, KIRK randomness, clock, console model, request parser, image decoding
 ├── loader/            the EBOOT and the mailbox that serves requests
-├── sdk/               fetch and wifi for TypeScript apps
+├── sdk/               fetch, images and wifi for TypeScript apps
 ├── tests/
 │   ├── unit/          C tests on the host with Unity, ASan and UBSan
 │   ├── sdk/           SDK tests with Vitest
 │   └── console/       tests on a PSP or in PPSSPP: TLS, certificates, redirects, limits
 ├── conan/
 │   ├── profiles/psp   Conan profile for the PSP
+│   ├── cmake/         CMake fixes for recipes that assume a hosted platform
 │   ├── recipes/       our libcurl and ca-certificates recipes
 │   └── host/          dependencies of the host tests
 └── scripts/

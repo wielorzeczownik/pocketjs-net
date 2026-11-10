@@ -1,5 +1,6 @@
 #include "hardware_random.h"
 #include "https.h"
+#include "image.h"
 #include "log.h"
 #include "wifi.h"
 
@@ -17,6 +18,9 @@ PSP_MAIN_THREAD_ATTR(PSP_THREAD_ATTR_USER | PSP_THREAD_ATTR_VFPU);
 PSP_HEAP_SIZE_KB(-1024);
 
 #define LOG_PATH "ms0:/mbed.log"
+#define IMAGE_SOURCE_PATH "ms0:/image.source"
+#define IMAGE_TARGET_PATH "ms0:/image.img"
+#define IMAGE_MAX_SIDE_TESTED 64
 #define BODY_CAPACITY 512
 #define MAX_RESPONSE_BYTES (256 * 1024)
 #define RESPONSE_LIMIT_BYTES 16
@@ -303,6 +307,51 @@ static void test_deadline_enforced(void) {
   TEST_ASSERT_LESS_THAN_UINT(DEADLINE_LIMIT_MILLISECONDS, response.total_milliseconds);
 }
 
+static int write_file(void *context, const unsigned char *bytes, size_t length) {
+  return fwrite(bytes, length, 1, (FILE *)context) == 1 ? 0 : -1;
+}
+
+static void assert_image_converts(const char *name, const char *url) {
+  FILE *source = fopen(IMAGE_SOURCE_PATH, "wb");
+  TEST_ASSERT_NOT_NULL(source);
+  https_response response =
+    fetch(name, (https_request){.url = url, .on_body = write_file, .context = source});
+  fclose(source);
+  TEST_ASSERT_EQUAL_INT(HTTPS_OK, response.error);
+  TEST_ASSERT_EQUAL_INT(200, response.status);
+  image_options options = {.max_side = IMAGE_MAX_SIDE_TESTED, .pixels = IMAGE_PIXELS_AUTOMATIC};
+  image_size size;
+  u64 started = (u64)sceKernelGetSystemTimeWide();
+  image_error error = image_convert(IMAGE_SOURCE_PATH, IMAGE_TARGET_PATH, &options, &size);
+  log_line(
+    "%s image: %s %ux%u, %ums\n",
+    name,
+    image_error_name(error),
+    size.width,
+    size.height,
+    (unsigned)(((u64)sceKernelGetSystemTimeWide() - started) / 1000)
+  );
+  remove(IMAGE_SOURCE_PATH);
+  remove(IMAGE_TARGET_PATH);
+  TEST_ASSERT_EQUAL_INT(IMAGE_OK, error);
+  TEST_ASSERT_EQUAL_UINT(
+    IMAGE_MAX_SIDE_TESTED,
+    size.width > size.height ? size.width : size.height
+  );
+}
+
+static void test_jpeg_converts(void) {
+  assert_image_converts("jpeg", "https://httpbin.org/image/jpeg");
+}
+
+static void test_png_converts(void) {
+  assert_image_converts("png", "https://httpbin.org/image/png");
+}
+
+static void test_webp_converts(void) {
+  assert_image_converts("webp", "https://httpbin.org/image/webp");
+}
+
 static int run_tests(void) {
   UNITY_BEGIN();
   RUN_TEST(test_valid_certificate);
@@ -322,6 +371,9 @@ static int run_tests(void) {
   RUN_TEST(test_wrong_host_refused);
   RUN_TEST(test_response_limit_enforced);
   RUN_TEST(test_deadline_enforced);
+  RUN_TEST(test_jpeg_converts);
+  RUN_TEST(test_png_converts);
+  RUN_TEST(test_webp_converts);
   return UNITY_END();
 }
 

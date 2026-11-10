@@ -41,7 +41,8 @@ CONAN_PSP := --profile:host=$(PROFILE) --profile:build=default --build=missing
 CONAN_HOST := --profile:host=default --profile:build=default --build=missing
 HOST_CONAN := $(ROOT)/conan/host
 CONAN_INCLUDES = $(addsuffix /include, \
-	$(CONAN_ROOT_LIBCURL) $(CONAN_ROOT_MBEDTLS) $(CONAN_ROOT_ZLIB) $(CONAN_ROOT_CJSON))
+	$(CONAN_ROOT_LIBCURL) $(CONAN_ROOT_MBEDTLS) $(CONAN_ROOT_ZLIB) $(CONAN_ROOT_CJSON) \
+	$(CONAN_ROOT_LIBJPEG_TURBO) $(CONAN_ROOT_LIBPNG) $(CONAN_ROOT_GIFLIB) $(CONAN_ROOT_LIBWEBP))
 PROJECT_INCLUDES := -I$(ROOT)/core -I$(ROOT)/core/config -I$(LOADER)
 
 STRICT := -Wall -Wextra -Wconversion -Wsign-conversion -Wshadow -Wstrict-prototypes -Werror
@@ -61,6 +62,12 @@ HOST_TEST_FLAGS = -std=gnu2x -I$(ROOT)/core -I$(LOADER) -I$(TEST_OUTPUT)/psp \
 	-I$(HOST_CJSON)/include -I$(HOST_UNITY)/include/unity
 HOST_COMPILE = $(HOST_CC) $(STRICT) -fsanitize=address,undefined $(HOST_TEST_FLAGS)
 HOST_CJSON_LINK = -L$(HOST_CJSON)/lib -lcjson
+host_root = $(shell sed -n 's/^CONAN_ROOT_$(1) = //p' $(ROOT)/deps/host/conandeps.mk)
+HOST_IMAGE_ROOTS = $(foreach name,LIBJPEG_TURBO LIBPNG GIFLIB LIBWEBP ZLIB,$(call host_root,$(name)))
+HOST_IMAGE_FLAGS = $(addprefix -I,$(addsuffix /include,$(HOST_IMAGE_ROOTS))) \
+	-DTEST_DIRECTORY='"$(TEST_OUTPUT)"'
+HOST_IMAGE_LINK = $(addprefix -L,$(addsuffix /lib,$(HOST_IMAGE_ROOTS))) \
+	-lwebpdemux -lwebp -lsharpyuv -lpng -ljpeg -lgif -lz
 HOST_LINK = -L$(HOST_UNITY)/lib -lunity
 
 define link_pocketjs
@@ -122,7 +129,7 @@ lint-c: $(ROOT)/deps/conandeps.mk test-stubs
 		$(CLANG_TIDY) --quiet $$source -- $(PSP_PARSE_FLAGS) || status=1; \
 	done; exit $$status
 	status=0; for source in $(ROOT)/core/device_info.c $(ROOT)/core/request.c $(HOST_TESTS); do \
-		$(CLANG_TIDY) --quiet $$source -- $(HOST_TEST_FLAGS) || status=1; \
+		$(CLANG_TIDY) --quiet $$source -- $(HOST_TEST_FLAGS) $(HOST_IMAGE_FLAGS) || status=1; \
 	done; exit $$status
 
 lint-python:
@@ -147,7 +154,9 @@ test-native: $(ROOT)/deps/conandeps.mk test-stubs
 		$(HOST_LINK) -o $(TEST_OUTPUT)/wifi
 	$(HOST_COMPILE) $(ROOT)/core/request.c $(UNIT_TESTS)/test_mailbox.c \
 		$(HOST_CJSON_LINK) $(HOST_LINK) -o $(TEST_OUTPUT)/mailbox
-	for binary in request device wifi mailbox; do $(TEST_OUTPUT)/$$binary || exit 1; done
+	$(HOST_COMPILE) $(HOST_IMAGE_FLAGS) $(ROOT)/core/image.c $(UNIT_TESTS)/test_image.c \
+		$(HOST_IMAGE_LINK) $(HOST_LINK) -o $(TEST_OUTPUT)/image
+	for binary in request device wifi mailbox image; do $(TEST_OUTPUT)/$$binary || exit 1; done
 
 test: test-native
 	npm --prefix $(ROOT) test

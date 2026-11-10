@@ -16,6 +16,8 @@
 #define BODY_PATH DATA_DIRECTORY "net/1.in"
 #define RESULT_PATH DATA_DIRECTORY "net/1.res"
 #define TEMPORARY_PATH DATA_DIRECTORY "net/1.tmp"
+#define IMAGE_REQUEST                                                                              \
+  "{\"method\":\"GET\",\"url\":\"https://a.pl/a.png\",\"image\":{\"maxSide\":64}}"
 #define POST_REQUEST "{\"method\":\"POST\",\"url\":\"https://a.pl/\"}"
 #define SECRET_REQUEST                                                                             \
   "{\"method\":\"GET\",\"url\":\"https://login:hidden@a.pl/path-token?key=query-token\"}"
@@ -159,6 +161,10 @@ int sceKernelDelayThread(unsigned microseconds) {
 #include "mailbox.c"
 
 static int fetch_count;
+static int fetched_status;
+static int convert_count;
+static image_error convert_result;
+static unsigned converted_max_side;
 static size_t fetched_body_length;
 static char log_text[2048];
 
@@ -174,8 +180,27 @@ https_error https_fetch(const https_request *request, https_response *response) 
   fetch_count++;
   fetched_body_length = request->body_length;
   memset(response, 0, sizeof *response);
-  response->status = 200;
+  response->status = fetched_status;
   return HTTPS_OK;
+}
+
+image_error image_convert(
+  const char *source_path,
+  const char *target_path,
+  const image_options *options,
+  image_size *size
+) {
+  (void)source_path;
+  (void)target_path;
+  convert_count++;
+  converted_max_side = options->max_side;
+  image_size converted = {.width = 50, .height = 30, .texture_width = 64, .texture_height = 32};
+  *size = convert_result == IMAGE_OK ? converted : (image_size){0};
+  return convert_result;
+}
+
+const char *image_error_name(image_error error) {
+  return error == IMAGE_OK ? "ok" : "invalid";
 }
 
 const char *https_error_name(https_error error) {
@@ -210,6 +235,10 @@ void setUp(void) {
   memset(files, 0, sizeof files);
   writable_bytes = (size_t)MAX_FILE_BYTES;
   fetch_count = 0;
+  fetched_status = 200;
+  convert_count = 0;
+  convert_result = IMAGE_OK;
+  converted_max_side = 0;
   fetched_body_length = 0;
   log_text[0] = 0;
   mailbox_prepare(DATA_DIRECTORY);
@@ -266,6 +295,34 @@ static void test_log_names_host_without_secrets(void) {
   TEST_ASSERT_NULL(strstr(log_text, "query-token"));
 }
 
+static void test_image_is_converted_and_described(void) {
+  put_text(REQUEST_PATH, IMAGE_REQUEST);
+  serve(1, 1);
+  TEST_ASSERT_EQUAL_INT(1, convert_count);
+  TEST_ASSERT_EQUAL_UINT(64, converted_max_side);
+  assert_result_contains("\"error\":\"ok\"");
+  assert_result_contains(
+    "\"image\":{\"width\":50,\"height\":30,\"textureWidth\":64,\"textureHeight\":32}"
+  );
+}
+
+static void test_undecodable_image_reports_image_error(void) {
+  convert_result = IMAGE_INVALID;
+  put_text(REQUEST_PATH, IMAGE_REQUEST);
+  serve(1, 1);
+  assert_result_contains("\"error\":\"image\"");
+  assert_result_contains("\"status\":200");
+}
+
+static void test_image_with_error_status_is_not_decoded(void) {
+  fetched_status = 404;
+  put_text(REQUEST_PATH, IMAGE_REQUEST);
+  serve(1, 1);
+  TEST_ASSERT_EQUAL_INT(0, convert_count);
+  assert_result_contains("\"error\":\"ok\"");
+  assert_result_contains("\"status\":404");
+}
+
 int main(void) {
   UNITY_BEGIN();
   RUN_TEST(test_request_without_body_is_sent);
@@ -273,5 +330,8 @@ int main(void) {
   RUN_TEST(test_oversized_body_is_rejected_without_sending);
   RUN_TEST(test_full_card_never_publishes_partial_result);
   RUN_TEST(test_log_names_host_without_secrets);
+  RUN_TEST(test_image_is_converted_and_described);
+  RUN_TEST(test_undecodable_image_reports_image_error);
+  RUN_TEST(test_image_with_error_status_is_not_decoded);
   return UNITY_END();
 }
