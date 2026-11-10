@@ -7,7 +7,7 @@ requires-python = ">=3.14"
 lint = ["ruff==0.17.4"]
 dev = [
   { include-group = "lint" },
-  "mypy==2.4.0",
+  "mypy==2.4.1",
   "conan==2.34.0",
 ]
 
