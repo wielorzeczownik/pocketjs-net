@@ -36,6 +36,7 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: write
+      pull-requests: read
     outputs:
       released: ${{ steps.bump.outputs.released }}
       version: ${{ steps.bump.outputs.version }}
@@ -69,6 +70,7 @@ jobs:
         env:
           OUTPUT: bumped-version.txt
           GITHUB_REPO: ${{ github.repository }}
+          GITHUB_TOKEN: ${{ github.token }}
 
       - name: Detect user-facing changes (git-cliff)
         id: cliff_userfacing
@@ -79,6 +81,7 @@ jobs:
         env:
           OUTPUT: user-facing.json
           GITHUB_REPO: ${{ github.repository }}
+          GITHUB_TOKEN: ${{ github.token }}
 
       - name: Count user-facing commits
         id: userfacing
@@ -124,6 +127,7 @@ jobs:
         env:
           OUTPUT: CHANGELOG.md
           GITHUB_REPO: ${{ github.repository }}
+          GITHUB_TOKEN: ${{ github.token }}
 
       - name: Stage release files
         if: ${{ steps.bump.outputs.released == 'true' && steps.bump.outputs.commit_changes == 'true' }}
