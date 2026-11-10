@@ -1,7 +1,7 @@
 vpath %.c ../../core
 TARGET = consoletests
 OBJS = main.o device.o device_info.o https.o hardware_random.o log.o \
-	psptime.o wifi.o root_certificates.o
+	psptime.o image.o wifi.o root_certificates.o
 INCDIR = . ../../core
 LIBS = -lunity $(DEPS_LIBS)
 include ../../core/deps.mk

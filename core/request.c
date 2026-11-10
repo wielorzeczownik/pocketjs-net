@@ -108,6 +108,38 @@ static int read_headers(const cJSON *headers, parsed_request *out) {
   return 0;
 }
 
+static int read_image(const cJSON *image, parsed_request *out) {
+  out->image_pixels = IMAGE_PIXELS_AUTOMATIC;
+  if (!image) {
+    return 0;
+  }
+  if (!cJSON_IsObject(image) || read_unsigned(image, "maxSide", &out->image_max_side)) {
+    return -1;
+  }
+  const cJSON *pixels = cJSON_GetObjectItemCaseSensitive(image, "psm");
+  if (pixels) {
+    if (!cJSON_IsNumber(pixels) || pixels->valuedouble != (double)pixels->valueint) {
+      return -1;
+    }
+    if (pixels->valueint != IMAGE_PIXELS_5650 && pixels->valueint != IMAGE_PIXELS_8888) {
+      return -1;
+    }
+    out->image_pixels = (image_pixels)pixels->valueint;
+  }
+  out->is_image = 1;
+  return 0;
+}
+
+static void limit_response(parsed_request *out) {
+  unsigned limit = out->is_image ? REQUEST_MAX_IMAGE_BYTES : REQUEST_MAX_RESPONSE_BYTES;
+  if (out->is_image && out->max_body_bytes == 0) {
+    out->max_body_bytes = REQUEST_DEFAULT_IMAGE_BYTES;
+  }
+  if (out->max_body_bytes > limit) {
+    out->max_body_bytes = limit;
+  }
+}
+
 // An empty header stops curl from labelling every body as x-www-form-urlencoded.
 static void disable_default_content_type(parsed_request *out) {
   static const char prefix[] = "content-type:";
@@ -141,9 +173,13 @@ int request_parse(const char *text, size_t length, parsed_request *out) {
   ) {
     return -1;
   }
-  if (read_headers(cJSON_GetObjectItemCaseSensitive(root, "headers"), out)) {
+  if (
+    read_headers(cJSON_GetObjectItemCaseSensitive(root, "headers"), out) ||
+    read_image(cJSON_GetObjectItemCaseSensitive(root, "image"), out)
+  ) {
     return -1;
   }
+  limit_response(out);
   disable_default_content_type(out);
   return 0;
 }
