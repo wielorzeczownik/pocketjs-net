@@ -54,6 +54,30 @@ if (response.ok) show(response.json());
 
 Failures reject with a `NetError` whose `code` is one of `unavailable`, `invalid_request`, `dns`, `connect`, `tls`, `timeout`, `redirect`, `response_too_large`, `protocol` or `other`. An HTTP error status is not a failure. The body can be read once.
 
+### Images
+
+```tsx
+import { RemoteImage } from '@wielorzeczownik/pocketjs-net/image';
+
+<RemoteImage
+  src="https://example.com/cover.jpg"
+  fallback={() => <Spinner />}
+/>;
+```
+
+The loader downloads the image, decodes it, scales it down and writes a texture that the app uploads with `uploadImgEntry`. JPEG, PNG, GIF (the first frame) and WebP (the first frame) are supported. The box takes the picture's size unless `style` sets one, and the texture is freed when `src` changes or the component goes away. `fetchImage(url, options)` returns the texture itself for apps that manage it, to be freed with `releaseImage`.
+
+| Option      | Default | Limit |
+| ----------- | ------- | ----- |
+| `maxSide`   | 256     | 512   |
+| `pixels`    | `auto`  |       |
+| `cache`     | `true`  |       |
+| `headers`   |         | 32    |
+| `timeoutMs` | 30 s    | 120 s |
+| `maxBytes`  | 512 KiB | 1 MiB |
+
+`pixels: 'auto'` gives `rgba8888` to images with transparency and `rgb565`, half the memory, to the rest. Decoded textures are kept in `img/` in the app's data directory and reused for the same URL and options, also after a restart. There is no HTTP revalidation: change the URL or call `clearImageCache()` when an image changes. Besides the codes of `fetch`, an image fails with `http` (with `status`) for a status outside 200 to 299 and with `image` for a picture that cannot be decoded.
+
 ```ts
 import { wifi } from '@wielorzeczownik/pocketjs-net/wifi';
 
@@ -68,6 +92,7 @@ The loader tries the last working network first, then the others saved in the PS
 - ARK only: TLS keys come from the KIRK generator through `kuKernelCall`.
 - Up to 3 redirects, followed like `fetch` does: 301, 302 and 303 continue as GET, 307 and 308 repeat the method and body.
 - One request at a time.
+- Interlaced PNG and CMYK JPEG are not decoded. Images are scaled with the nearest pixel, after JPEG's own scaling by up to 8.
 - Requests briefly sit on the Memory Stick as plain files.
 - Text can use only the glyphs baked into the app.
 - No network in PPSSPP, which has no KIRK. For testing, `make app-emulator PROJECT="$PWD"` builds a copy with weak, predictable keys and runs it in PPSSPP. Never use that build on a console or for real secrets.
@@ -82,8 +107,9 @@ This project stands on other people's work:
 - [curl](https://curl.se): the entire HTTP layer.
 - [Mbed TLS](https://github.com/Mbed-TLS/mbedtls): TLS 1.2 and 1.3.
 - [zlib](https://zlib.net) and [cJSON](https://github.com/DaveGamble/cJSON).
+- [libjpeg-turbo](https://libjpeg-turbo.org) (based in part on the work of the Independent JPEG Group), [libpng](http://www.libpng.org/pub/png/libpng.html), [giflib](https://giflib.sourceforge.net) and [libwebp](https://chromium.googlesource.com/webm/libwebp): image decoding.
 - [Mozilla CA](https://wiki.mozilla.org/CA), in PEM form from [curl.se](https://curl.se/docs/caextract.html): the root certificates.
-- [Conan](https://conan.io) and [Conan Center](https://conan.io/center): dependency builds and the mbedTLS, zlib and cJSON recipes.
+- [Conan](https://conan.io) and [Conan Center](https://conan.io/center): dependency builds and the mbedTLS, zlib, cJSON, libjpeg-turbo, libpng, giflib and libwebp recipes.
 - [PPSSPP](https://www.ppsspp.org/): the emulator used for testing.
 - [badssl.com](https://badssl.com/) and [httpbin.org](https://httpbin.org/): test servers.
 - SilverSpring: [notes on the KIRK commands](https://uofw.github.io/upspd/docs/SilverSpring_Blog/my.malloc.us/silverspring/2008/08/sborps-random-fact-04/index.html), including the PRNG, archived by [uOFW](https://github.com/uofw/uofw).
