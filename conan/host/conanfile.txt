@@ -1,0 +1,6 @@
+[requires]
+cjson/1.7.19#2615394b1a7a83f6357a8fb0cce528bd
+unity/2.6.0#491bdaa725903d9cd01f15878c2790a0
+
+[generators]
+MakeDeps

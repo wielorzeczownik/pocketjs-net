@@ -1,0 +1,15 @@
+[settings]
+os=baremetal
+arch=mips
+compiler=gcc
+compiler.version=15
+compiler.libcxx=libstdc++11
+build_type=Release
+
+[conf]
+tools.cmake.cmaketoolchain:user_toolchain=["{{ os.getenv('PSPDEV') }}/psp/share/pspdev.cmake"]
+tools.build:defines=["MBEDTLS_USER_CONFIG_FILE=<mbedtls_psp.h>"]
+tools.build:cflags=["-I{{ profile_dir }}/../../core/config"]
+
+[options]
+*:fPIC=False

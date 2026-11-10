@@ -1,0 +1,282 @@
+import {
+  existsSync,
+  file,
+  renameSync,
+  rmSync,
+  write,
+} from '@pocketjs/framework/fs';
+import { onFrame } from '@pocketjs/framework/lifecycle';
+import { createRoot } from 'solid-js';
+
+// The app and the loader talk through files in net/ inside the game's data directory:
+//   <id>.in        request body, written before <id>.req
+//   <id>.req       request as JSON, the loader reads and removes it
+//   <id>.body      response body, written while downloading
+//   <id>.res       {error, status, bodyBytes, head}, appears last, so the body is complete
+//   ready          exists while a loader serves this protocol
+//   wifi, connect  Wi-Fi status and the network choice
+const NETWORK_DIRECTORY = 'net/';
+const POLL_EVERY_FRAMES = 6;
+// Covers joining Wi-Fi in the loader (about 45 s), which happens before the deadline starts.
+const ANSWER_MARGIN_MS = 75_000;
+const DEFAULT_TIMEOUT_MS = 30_000;
+const TEXT_CONTENT_TYPE = 'text/plain;charset=UTF-8';
+
+/**
+HTTP methods the loader accepts.
+*/
+export type NetMethod =
+  'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'OPTIONS';
+
+/**
+Why a request failed. An HTTP error status is not a failure.
+*/
+export type NetErrorCode =
+  | 'unavailable'
+  | 'invalid_request'
+  | 'dns'
+  | 'connect'
+  | 'tls'
+  | 'timeout'
+  | 'redirect'
+  | 'response_too_large'
+  | 'protocol'
+  | 'other';
+
+/**
+The error `fetch` rejects with.
+*/
+export class NetError extends Error {
+  /**
+  The reason for the failure.
+  */
+  readonly code: NetErrorCode;
+  constructor(code: NetErrorCode) {
+    super(`net: ${code}`);
+    this.code = code;
+  }
+}
+
+/**
+Options of a single request.
+*/
+export interface FetchOptions {
+  /**
+  Defaults to `GET`.
+  */
+  method?: NetMethod;
+  /**
+  Request headers. `Host`, `Connection`, `Content-Length`, `Transfer-Encoding` and `Accept-Encoding` are refused.
+  `User-Agent` replaces only the product part, the device and TLS details stay: `MyApp/2 (PSP-3000; 04g; 6.61) mbedTLS/3.6.7`.
+  */
+  headers?: Record<string, string>;
+  /**
+  Up to 64 KiB. Text without a `Content-Type` is sent as `text/plain;charset=UTF-8`.
+  */
+  body?: string | Uint8Array;
+  /**
+  Deadline of the whole request including redirects. Defaults to 30 s, capped at 120 s.
+  */
+  timeoutMs?: number;
+  /**
+  Response size limit. Defaults to 128 KiB, capped at 256 KiB.
+  */
+  maxBytes?: number;
+}
+
+/**
+A finished response. The body lives in a file on the Memory Stick and can be
+read once: call exactly one of `text`, `json`, `bytes` or `discard`.
+*/
+export interface NetResponse {
+  /**
+  HTTP status code.
+  */
+  readonly status: number;
+  /**
+  True for a status from 200 to 299.
+  */
+  readonly ok: boolean;
+  /**
+  Returns a response header, the name is case-insensitive.
+  */
+  header(name: string): string | undefined;
+  /**
+  Reads the body as UTF-8 text.
+  */
+  text(): string;
+  /**
+  Reads the body as JSON.
+  */
+  json<T = unknown>(): T;
+  /**
+  Reads the body as raw bytes.
+  */
+  bytes(): Uint8Array;
+  /**
+  Deletes the body without reading it.
+  */
+  discard(): void;
+}
+
+interface Pending {
+  id: number;
+  giveUpAt: number;
+  resolve: (response: NetResponse) => void;
+  reject: (error: NetError) => void;
+}
+
+interface WireResult {
+  error: NetErrorCode | 'ok';
+  status: number;
+  bodyBytes: number;
+  head: string;
+}
+
+const pending: Pending[] = [];
+const abandoned = new Set<number>();
+const queue = { frames: 0, isPolling: false, nextId: 1 };
+
+/**
+Tells whether the app runs under the loader, which is what provides the network.
+*/
+export function isNetworkAvailable(): boolean {
+  return existsSync(`${NETWORK_DIRECTORY}ready`);
+}
+
+function makeResponse(id: number, status: number, head: string): NetResponse {
+  const bodyPath = `${NETWORK_DIRECTORY}${id}.body`;
+  const headers: Record<string, string> = {};
+  for (const line of head.split('\r\n').slice(1)) {
+    const colon = line.indexOf(':');
+    if (colon > 0) {
+      headers[line.slice(0, colon).toLowerCase()] = line
+        .slice(colon + 1)
+        .trim();
+    }
+  }
+  const body = { isConsumed: false };
+  const take = <T>(read: (path: string) => T): T => {
+    if (body.isConsumed) throw new NetError('other');
+    body.isConsumed = true;
+    const value = read(bodyPath);
+    rmSync(bodyPath, { force: true });
+    return value;
+  };
+  return {
+    status,
+    ok: status >= 200 && status < 300,
+    header: (name) => headers[name.toLowerCase()],
+    text: () => take((path) => file(path).text()),
+    json: <T>() => take((path) => file(path).json() as T),
+    bytes: () => take((path) => file(path).bytes()),
+    discard: () => take((path) => path),
+  };
+}
+
+function settle(request: Pending, resultPath: string): void {
+  try {
+    const result = file(resultPath).json() as WireResult;
+    if (result.error !== 'ok') throw new NetError(result.error);
+    request.resolve(makeResponse(request.id, result.status, result.head));
+  } catch (error) {
+    rmSync(`${NETWORK_DIRECTORY}${request.id}.body`, { force: true });
+    request.reject(
+      error instanceof NetError ? error : new NetError('protocol')
+    );
+  } finally {
+    rmSync(resultPath, { force: true });
+  }
+}
+
+function abandon(id: number): void {
+  rmSync(`${NETWORK_DIRECTORY}${id}.req`, { force: true });
+  rmSync(`${NETWORK_DIRECTORY}${id}.in`, { force: true });
+  abandoned.add(id);
+}
+
+function sweepAbandoned(): void {
+  for (const id of abandoned) {
+    const resultPath = `${NETWORK_DIRECTORY}${id}.res`;
+    if (!existsSync(resultPath)) continue;
+    rmSync(resultPath, { force: true });
+    rmSync(`${NETWORK_DIRECTORY}${id}.body`, { force: true });
+    abandoned.delete(id);
+  }
+}
+
+function poll(): void {
+  if (pending.length === 0 && abandoned.size === 0) return;
+  queue.frames += 1;
+  if (queue.frames < POLL_EVERY_FRAMES) return;
+  queue.frames = 0;
+  sweepAbandoned();
+  if (pending.length === 0) return;
+  const request = pending[0];
+  const resultPath = `${NETWORK_DIRECTORY}${request.id}.res`;
+  if (existsSync(resultPath)) {
+    pending.shift();
+    settle(request, resultPath);
+  } else if (Date.now() > request.giveUpAt) {
+    pending.shift();
+    abandon(request.id);
+    request.reject(new NetError('timeout'));
+  }
+}
+
+function requestHeaders(options: FetchOptions): Record<string, string> {
+  const headers = { ...options.headers };
+  const hasContentType = Object.keys(headers).some(
+    (name) => name.toLowerCase() === 'content-type'
+  );
+  if (!hasContentType && typeof options.body === 'string') {
+    headers['Content-Type'] = TEXT_CONTENT_TYPE;
+  }
+  return headers;
+}
+
+/**
+Performs an HTTPS request. Requests run one at a time, in the order they were made.
+
+@returns A promise fulfilled with the response, also for an HTTP error status.
+@throws {NetError} Through the promise, when the request cannot be completed.
+*/
+export function fetch(
+  url: string,
+  options: FetchOptions = {}
+): Promise<NetResponse> {
+  return new Promise((resolve, reject) => {
+    if (!isNetworkAvailable()) {
+      reject(new NetError('unavailable'));
+      return;
+    }
+    if (!queue.isPolling) {
+      queue.isPolling = true;
+      // Its own root, because under the calling component polling would die with it.
+      createRoot(() => onFrame(poll));
+    }
+    const id = queue.nextId;
+    queue.nextId += 1;
+    if (options.body !== undefined) {
+      write(`${NETWORK_DIRECTORY}${id}.in`, options.body);
+    }
+    const request = {
+      method: options.method ?? 'GET',
+      url,
+      headers: requestHeaders(options),
+      timeoutMs: options.timeoutMs ?? 0,
+      maxBytes: options.maxBytes ?? 0,
+    };
+    // Renamed once complete, so the loader never reads half a file.
+    write(`${NETWORK_DIRECTORY}${id}.part`, JSON.stringify(request));
+    renameSync(
+      `${NETWORK_DIRECTORY}${id}.part`,
+      `${NETWORK_DIRECTORY}${id}.req`
+    );
+    const previous =
+      pending.length > 0 ? pending[pending.length - 1].giveUpAt : Date.now();
+    const giveUpAt =
+      previous + (options.timeoutMs ?? DEFAULT_TIMEOUT_MS) + ANSWER_MARGIN_MS;
+    pending.push({ id, giveUpAt, resolve, reject });
+  });
+}

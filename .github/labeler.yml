@@ -1,0 +1,42 @@
+documentation:
+  - changed-files:
+      - any-glob-to-any-file:
+          - '**/*.md'
+
+c:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'core/**'
+          - 'loader/**'
+          - 'tests/console/**'
+          - 'tests/unit/**'
+          - 'conan/**'
+
+js:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'sdk/**'
+          - 'tests/sdk/**'
+
+dependencies:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'conanfile.txt'
+          - 'pyproject.toml'
+          - 'uv.lock'
+          - 'package.json'
+          - 'package-lock.json'
+          - 'renovate.json'
+
+python:
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'conan/**/*.py'
+          - 'pyproject.toml'
+          - 'uv.lock'
+
+ci:
+  - changed-files:
+      - any-glob-to-any-file:
+          - '.github/workflows/**'
+          - '.github/actions/**'

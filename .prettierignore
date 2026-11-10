@@ -1,0 +1,12 @@
+# Build outputs, all reproducible with make
+deps/
+dist/
+node_modules/
+tests/console/.run/
+.pocketjs
+.venv/
+runtime/
+
+# Owned by their tools, which rewrite the formatting on every command
+package-lock.json
+CHANGELOG.md

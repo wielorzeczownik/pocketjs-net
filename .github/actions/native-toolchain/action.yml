@@ -1,0 +1,47 @@
+name: Native toolchain
+description: Installs pspdev and Conan and builds the locked native dependencies
+runs:
+  using: composite
+  steps:
+    - name: Install system packages
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y build-essential cmake pkgconf libreadline8 libusb-0.1-4 libgpgme11 libarchive-tools fakeroot
+
+    - name: Install pspdev
+      shell: bash
+      env:
+        # renovate: datasource=github-releases depName=pspdev/pspdev versioning=regex:^v(?<major>\d{8})$
+        PSPDEV_VERSION: v20261101
+      run: |
+        set -euo pipefail
+        archive="$RUNNER_TEMP/pspdev.tar.gz"
+        curl -fsSL -o "$archive" "https://github.com/pspdev/pspdev/releases/download/${PSPDEV_VERSION}/pspdev-ubuntu-latest-x86_64.tar.gz"
+        tar -xzf "$archive" -C "$HOME"
+        echo "PSPDEV=$HOME/pspdev" >>"$GITHUB_ENV"
+        echo "$HOME/pspdev/bin" >>"$GITHUB_PATH"
+
+    - name: Set up uv
+      uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      with:
+        version: ${{ env.UV_VERSION }}
+        python-version: '3.14'
+
+    - name: Install Conan
+      shell: bash
+      run: |
+        uv sync --locked
+        echo "$GITHUB_WORKSPACE/.venv/bin" >>"$GITHUB_PATH"
+
+    - name: Cache Conan packages
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.conan2
+        key: conan-${{ runner.os }}-${{ hashFiles('conanfile.txt', 'conan/**', 'uv.lock') }}
+
+    - name: Build native dependencies
+      shell: bash
+      run: |
+        conan profile detect --exist-ok
+        make deps

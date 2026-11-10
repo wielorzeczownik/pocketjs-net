@@ -1,0 +1,49 @@
+# Build outputs
+/deps/
+/dist/
+/node_modules/
+/.pocketjs
+/runtime/
+.pocket/
+*.o
+*.elf
+*.prx
+*.PBP
+*.SFO
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+
+# Logs / runtime artifacts
+*.log
+*.pid
+*.seed
+.run/
+
+# Coverage / profiling
+coverage/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+
+# Tool caches
+.ruff_cache/
+*.tsbuildinfo
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editors / IDEs
+.idea/
+.vscode/
+*.sublime-project
+*.sublime-workspace
+*.swp
+*.swo

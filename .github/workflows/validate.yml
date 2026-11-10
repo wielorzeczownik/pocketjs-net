@@ -1,0 +1,236 @@
+name: Validate
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # renovate: datasource=github-releases depName=rhysd/actionlint extractVersion=^v(?<version>.+)$
+  ACTIONLINT_VERSION: 1.7.12
+  # renovate: datasource=npm depName=prettier
+  PRETTIER_VERSION: 3.9.10
+  # renovate: datasource=github-releases depName=astral-sh/uv
+  UV_VERSION: 0.13.7
+  # renovate: datasource=github-releases depName=llvm/llvm-project extractVersion=^llvmorg-(?<version>.+)$
+  LLVM_VERSION: 23.1.5
+
+jobs:
+  checks:
+    name: Checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      c: ${{ steps.filter.outputs.c }}
+      js: ${{ steps.filter.outputs.js }}
+      python: ${{ steps.filter.outputs.python }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Filter changed paths
+        id: filter
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          filters: |
+            c:
+              - '.github/workflows/validate.yml'
+              - '.github/actions/**'
+              - '.clang-format'
+              - '.clang-tidy'
+              - 'core/**'
+              - 'loader/**'
+              - 'tests/console/**'
+              - 'tests/unit/**'
+              - 'conan/**'
+              - 'conanfile.txt'
+              - 'uv.lock'
+              - 'Makefile'
+            js:
+              - '.github/workflows/validate.yml'
+              - '.github/actions/pocketjs/**'
+              - 'sdk/**'
+              - 'tests/sdk/**'
+              - 'vitest.config.ts'
+              - 'package.json'
+              - 'package-lock.json'
+              - 'tsconfig.json'
+              - 'eslint.config.ts'
+              - 'Makefile'
+            python:
+              - '.github/workflows/validate.yml'
+              - 'conan/**'
+              - 'pyproject.toml'
+              - 'uv.lock'
+            markdown:
+              - '.github/workflows/validate.yml'
+              - '**/*.md'
+            workflows:
+              - '.github/workflows/**'
+            format:
+              - '.github/workflows/validate.yml'
+              - '.prettierrc'
+              - '.prettierignore'
+              - '**/*.json'
+              - '**/*.mjs'
+              - '**/*.md'
+              - '**/*.ts'
+              - '**/*.yml'
+              - '**/*.yaml'
+            shell:
+              - '.github/workflows/validate.yml'
+              - 'scripts/**'
+
+      - name: Install shfmt and shellcheck
+        if: ${{ !cancelled() && steps.filter.outputs.shell == 'true' }}
+        uses: taiki-e/install-action@1919c4a95903d2c33e4a221102edca87309fc14b # v2.89.0
+        with:
+          tool: shfmt,shellcheck
+
+      - name: Format check shell scripts
+        if: ${{ !cancelled() && steps.filter.outputs.shell == 'true' }}
+        run: shfmt --diff scripts/
+
+      - name: Lint shell scripts
+        if: ${{ !cancelled() && steps.filter.outputs.shell == 'true' }}
+        run: shellcheck scripts/*.sh
+
+      - name: Lint workflows
+        if: ${{ !cancelled() && steps.filter.outputs.workflows == 'true' }}
+        uses: raven-actions/actionlint@3d39aea434753780c3b3d4a1a31c854b4dbf49d7 # v2.2.0
+        with:
+          version: ${{ env.ACTIONLINT_VERSION }}
+          shellcheck: true
+
+      - name: Format check
+        if: ${{ !cancelled() && steps.filter.outputs.format == 'true' }}
+        run: npx --yes "prettier@${PRETTIER_VERSION}" --check .
+
+      - name: Lint Markdown
+        if: ${{ !cancelled() && steps.filter.outputs.markdown == 'true' }}
+        uses: DavidAnson/markdownlint-cli2-action@696eb3f2509270d7b882d2aa68347bc676e7af34 # v25.0.0
+        with:
+          globs: |
+            **/*.md
+            !CHANGELOG.md
+
+      - name: Lint Python
+        if: ${{ !cancelled() && steps.filter.outputs.python == 'true' }}
+        uses: astral-sh/ruff-action@278981a28ce3188b1e39527901f38254bf3aac89 # v4.1.0
+        with:
+          version-file: uv.lock
+          args: check
+          src: conan
+
+      - name: Format check Python
+        if: ${{ !cancelled() && steps.filter.outputs.python == 'true' }}
+        uses: astral-sh/ruff-action@278981a28ce3188b1e39527901f38254bf3aac89 # v4.1.0
+        with:
+          version-file: uv.lock
+          args: format --check
+          src: conan
+
+  c:
+    name: C
+    needs: checks
+    if: ${{ !cancelled() && needs.checks.outputs.c == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install LLVM
+        uses: KyleMayes/install-llvm-action@ebc0426251bc40c7cd31162802432c68818ab8f0 # v2.0.9
+        with:
+          version: ${{ env.LLVM_VERSION }}
+
+      - name: Install native toolchain
+        uses: ./.github/actions/native-toolchain
+
+      - name: Format check C
+        run: git ls-files -z '*.c' '*.h' | xargs -0 "$LLVM_PATH/bin/clang-format" --dry-run -Werror
+
+      - name: Lint C
+        run: make lint-c LLVM="$LLVM_PATH"
+
+      - name: Test
+        run: make test-native HOST_CC="$LLVM_PATH/bin/clang"
+
+      - name: Static analysis
+        run: make analyze
+
+      - name: Build for PSP
+        run: make build
+
+  js:
+    name: JS
+    needs: checks
+    if: ${{ !cancelled() && needs.checks.outputs.js == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Clone PocketJS
+        uses: ./.github/actions/pocketjs
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Link PocketJS
+        run: make setup
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Test
+        run: npm test
+
+      - name: Typecheck
+        run: make typecheck
+
+  python:
+    name: Python
+    needs: checks
+    if: ${{ !cancelled() && needs.checks.outputs.python == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: '3.14'
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Type check
+        run: make typecheck-python

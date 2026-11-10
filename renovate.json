@@ -1,0 +1,55 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["github>wielorzeczownik/.github"],
+  "conan": {
+    "enabled": true
+  },
+  "customDatasources": {
+    "curl": {
+      "defaultRegistryUrlTemplate": "https://curl.se/download/",
+      "format": "html",
+      "transformTemplates": [
+        "{\"releases\": [releases[$contains(version, /curl-[0-9.]+\\.tar\\.xz$/)].{\"version\": $replace($replace(version, \"/download/curl-\", \"\"), \".tar.xz\", \"\")}]}"
+      ]
+    },
+    "mozilla-ca": {
+      "defaultRegistryUrlTemplate": "https://curl.se/docs/caextract.html",
+      "format": "html",
+      "transformTemplates": [
+        "{\"releases\": [releases[$contains(version, /cacert-[0-9]{4}-[0-9]{2}-[0-9]{2}\\.pem$/)].{\"version\": $replace($replace($replace(version, \"/ca/cacert-\", \"\"), \".pem\", \"\"), \"-\", \".\")}]}"
+      ]
+    }
+  },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^conanfile\\.txt$/",
+        "/^conan/recipes/.+/conanfile\\.py$/"
+      ],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)(?: versioning=(?<versioning>\\S+))?\\s*\\n\\s*(?:version = \"|[-\\w]+/)(?<currentValue>[^\"@\\s]+)"
+      ],
+      "versioningTemplate": "{{#if versioning}}{{{versioning}}}{{else}}semver{{/if}}"
+    }
+  ],
+  "packageRules": [
+    {
+      "matchManagers": ["conan"],
+      "matchPackageNames": ["libcurl", "ca-certificates"],
+      "enabled": false
+    },
+    {
+      "matchPackageNames": ["mbedtls"],
+      "allowedVersions": "<4.0.0"
+    },
+    {
+      "matchPackageNames": ["pocket-nexus/pocketjs", "@pocketjs/framework"],
+      "groupName": "pocketjs"
+    },
+    {
+      "matchDepNames": ["mozilla-ca"],
+      "versioning": "regex:^(?<major>\\d{4})\\.(?<minor>\\d{2})\\.(?<patch>\\d{2})$"
+    }
+  ]
+}

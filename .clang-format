@@ -1,0 +1,16 @@
+BasedOnStyle: LLVM
+ColumnLimit: 100
+ContinuationIndentWidth: 2
+InsertBraces: true
+ReflowComments: false
+SortIncludes: CaseSensitive
+IncludeBlocks: Regroup
+AllowShortFunctionsOnASingleLine: None
+AlignAfterOpenBracket: BlockIndent
+BinPackArguments: false
+BinPackParameters: OnePerLine
+AllowAllArgumentsOnNextLine: false
+AllowAllParametersOfDeclarationOnNextLine: false
+QualifierAlignment: Left
+InsertNewlineAtEOF: true
+RemoveParentheses: MultipleParentheses

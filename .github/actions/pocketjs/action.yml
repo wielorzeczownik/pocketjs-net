@@ -1,0 +1,26 @@
+name: PocketJS
+description: Clones the PocketJS release this library is built and tested against
+runs:
+  using: composite
+  steps:
+    - name: Clone PocketJS
+      shell: bash
+      env:
+        # renovate: datasource=github-releases depName=pocket-nexus/pocketjs
+        POCKETJS_VERSION: v0.16.0
+      run: |
+        set -euo pipefail
+        git init -q .pocketjs
+        git -C .pocketjs fetch -q --depth 1 https://github.com/pocket-nexus/pocketjs.git "refs/tags/$POCKETJS_VERSION"
+        git -C .pocketjs checkout -q FETCH_HEAD
+        echo "POCKETJS=$GITHUB_WORKSPACE/.pocketjs" >>"$GITHUB_ENV"
+
+    - name: Set up Bun
+      uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      with:
+        bun-version-file: .pocketjs/.bun-version
+
+    - name: Install PocketJS dependencies
+      shell: bash
+      working-directory: .pocketjs
+      run: bun install --frozen-lockfile

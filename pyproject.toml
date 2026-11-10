@@ -1,0 +1,35 @@
+[project]
+name = "pocketjs-net"
+version = "0.0.0"
+requires-python = ">=3.14"
+
+[dependency-groups]
+lint = ["ruff==0.17.4"]
+dev = [
+  { include-group = "lint" },
+  "mypy==2.4.0",
+  "conan==2.34.0",
+]
+
+[tool.ruff]
+line-length = 80
+target-version = "py314"
+extend-exclude = [".pocketjs", ".venv", "deps", "dist", "node_modules"]
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = ["D", "COM812", "ISC001", "CPY001", "INP001"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+[tool.mypy]
+python_version = "3.14"
+strict = true
+ignore_missing_imports = true
+warn_unreachable = true
+# The conan/ folder would shadow the conan package.
+namespace_packages = false
+# Conan ships no type information, so ConanFile is Any.
+disallow_subclassing_any = false
