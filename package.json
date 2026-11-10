@@ -34,7 +34,6 @@
     "lint": "eslint --max-warnings 0 sdk tests/sdk eslint.config.ts vitest.config.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "lint:markdown": "markdownlint-cli2 \"**/*.md\"",
     "fix": "eslint --fix sdk tests/sdk eslint.config.ts vitest.config.ts && prettier --write ."
   },
   "devDependencies": {
@@ -44,7 +43,6 @@
     "eslint-plugin-sonarjs": "4.2.2",
     "eslint-plugin-unicorn": "79.0.0",
     "jiti": "2.7.0",
-    "markdownlint-cli2": "0.24.0",
     "prettier": "3.9.10",
     "typescript": "6.0.3",
     "typescript-eslint": "8.72.2",

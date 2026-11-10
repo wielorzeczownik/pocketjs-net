@@ -30,7 +30,7 @@ The loader relies on behavior of the generic PocketJS runtime that is not an off
 
 ## Development setup
 
-Install [pspdev](https://github.com/pspdev/pspdev), [Bun](https://bun.sh), Node, [uv](https://docs.astral.sh/uv/) and LLVM (`brew install llvm uv` on macOS). PPSSPP is optional.
+Install [pspdev](https://github.com/pspdev/pspdev), [Bun](https://bun.sh), Node, [uv](https://docs.astral.sh/uv/), LLVM and [markdownlint-cli2](https://github.com/DavidAnson/markdownlint-cli2) (`brew install llvm uv markdownlint-cli2` on macOS). PPSSPP is optional.
 
 ```bash
 git clone https://github.com/wielorzeczownik/pocketjs-net.git

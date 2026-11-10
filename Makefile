@@ -130,7 +130,7 @@ lint-python:
 
 lint-js:
 	npm --prefix $(ROOT) run lint
-	npm --prefix $(ROOT) run lint:markdown
+	cd $(ROOT) && markdownlint-cli2 "**/*.md" "!CHANGELOG.md"
 
 .PHONY: test-stubs test-native test analyze build typecheck typecheck-python check
 
