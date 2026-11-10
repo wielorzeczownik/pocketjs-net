@@ -52,6 +52,8 @@ if (response.ok) show(response.json());
 | `timeoutMs` | 30 s    | 120 s   |
 | `maxBytes`  | 128 KiB | 256 KiB |
 
+The default User-Agent is `PocketJS-net/0.1 (PSP-3000; 04g; 6.61) mbedTLS/3.6.7`. `userAgentProduct: 'MyApp/2'` replaces only its first part, and a `User-Agent` header replaces all of it.
+
 Failures reject with a `NetError` whose `code` is one of `unavailable`, `invalid_request`, `dns`, `connect`, `tls`, `timeout`, `redirect`, `response_too_large`, `protocol` or `other`. An HTTP error status is not a failure. The body can be read once.
 
 ### Images

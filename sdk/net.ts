@@ -75,9 +75,13 @@ export interface FetchOptions {
   method?: NetMethod;
   /**
   Request headers. `Host`, `Connection`, `Content-Length`, `Transfer-Encoding` and `Accept-Encoding` are refused.
-  `User-Agent` replaces only the product part, the device and TLS details stay: `MyApp/2 (PSP-3000; 04g; 6.61) mbedTLS/3.6.7`.
+  `User-Agent` replaces the whole default, including the device and TLS details.
   */
   headers?: Record<string, string>;
+  /**
+  Replaces only the product at the start of the default User-Agent, the device and TLS details stay: `MyApp/2 (PSP-3000; 04g; 6.61) mbedTLS/3.6.7`. A `User-Agent` header takes precedence.
+  */
+  userAgentProduct?: string;
   /**
   Up to 64 KiB. Text without a `Content-Type` is sent as `text/plain;charset=UTF-8`.
   */
@@ -319,6 +323,7 @@ export function send(
       method: options.method ?? 'GET',
       url,
       headers: requestHeaders(options),
+      userAgentProduct: options.userAgentProduct,
       timeoutMs: options.timeoutMs ?? 0,
       maxBytes: options.maxBytes ?? 0,
       image,

@@ -72,6 +72,12 @@ static void test_limits_response_by_kind(void) {
   request_free(&parsed);
 }
 
+static void test_rejects_malformed_product(void) {
+  TEST_ASSERT_TRUE(is_rejected(REQUEST_PREFIX ",\"userAgentProduct\":2}"));
+  TEST_ASSERT_TRUE(is_rejected(REQUEST_PREFIX ",\"userAgentProduct\":\"\"}"));
+  TEST_ASSERT_TRUE(is_rejected(REQUEST_PREFIX ",\"userAgentProduct\":\"A\\r\\nX: y\"}"));
+}
+
 static void test_rejects_malformed_image_options(void) {
   TEST_ASSERT_TRUE(is_rejected(REQUEST_PREFIX ",\"image\":true}"));
   TEST_ASSERT_TRUE(is_rejected(REQUEST_PREFIX ",\"image\":{\"maxSide\":-1}}"));
@@ -87,8 +93,9 @@ static void test_parses_limits_and_headers(void) {
     parse(
       "{\"method\":\"POST\",\"url\":\"https://a.pl/x\","
       "\"timeoutMs\":5000,\"maxBytes\":1024,"
+      "\"userAgentProduct\":\"MyApp/2\","
       "\"headers\":{\"Accept\":\"text/plain\",\"X-A\":\"b:c\","
-      "\"User-Agent\":\"MyApp/2\"}}",
+      "\"User-Agent\":\"Bot/1\"}}",
       &parsed
     )
   );
@@ -96,9 +103,10 @@ static void test_parses_limits_and_headers(void) {
   TEST_ASSERT_EQUAL_UINT(1024, parsed.max_body_bytes);
   TEST_ASSERT_EQUAL_STRING("Accept: text/plain", parsed.headers[0]);
   TEST_ASSERT_EQUAL_STRING("X-A: b:c", parsed.headers[1]);
+  TEST_ASSERT_EQUAL_STRING("User-Agent: Bot/1", parsed.headers[2]);
   TEST_ASSERT_EQUAL_STRING("MyApp/2", parsed.product);
-  TEST_ASSERT_EQUAL_STRING("Content-Type:", parsed.headers[2]);
-  TEST_ASSERT_NULL(parsed.headers[3]);
+  TEST_ASSERT_EQUAL_STRING("Content-Type:", parsed.headers[3]);
+  TEST_ASSERT_NULL(parsed.headers[4]);
   request_free(&parsed);
 }
 
@@ -192,6 +200,7 @@ int main(void) {
   RUN_TEST(test_parses_limits_and_headers);
   RUN_TEST(test_limits_response_by_kind);
   RUN_TEST(test_rejects_malformed_image_options);
+  RUN_TEST(test_rejects_malformed_product);
   RUN_TEST(test_rejects_malformed_requests);
   RUN_TEST(test_accepts_maximum_header_count);
   RUN_TEST(test_rejects_too_many_headers);

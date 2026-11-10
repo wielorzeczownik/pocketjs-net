@@ -92,10 +92,6 @@ static int read_headers(const cJSON *headers, parsed_request *out) {
     if (in_list(name, RESERVED, sizeof RESERVED / sizeof RESERVED[0], 1)) {
       return -1;
     }
-    if (strcasecmp(name, "user-agent") == 0) {
-      out->product = value;
-      continue;
-    }
     int written =
       snprintf(out->header_text + used, sizeof out->header_text - used, "%s: %s", name, value);
     if (written < 0 || (size_t)written >= sizeof out->header_text - used) {
@@ -171,6 +167,11 @@ int request_parse(const char *text, size_t length, parsed_request *out) {
     read_unsigned(root, "timeoutMs", &out->timeout_milliseconds) ||
     read_unsigned(root, "maxBytes", &out->max_body_bytes)
   ) {
+    return -1;
+  }
+  const cJSON *product = cJSON_GetObjectItemCaseSensitive(root, "userAgentProduct");
+  out->product = cJSON_GetStringValue(product);
+  if (product && (!out->product || !*out->product || has_control_byte(out->product))) {
     return -1;
   }
   if (
