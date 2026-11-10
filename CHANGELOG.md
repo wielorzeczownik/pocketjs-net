@@ -5,6 +5,33 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.0](https://github.com/wielorzeczownik/pocketjs-net/compare/v0.1.0...v1.0.0) - 2026-11-10
+
+### Breaking Changes
+
+- Let a User-Agent header replace the whole string (#8) ([b2fb83d](https://github.com/wielorzeczownik/pocketjs-net/commit/b2fb83da7a1d1208d85b73779da753faad475744))
+
+### Features
+
+- Load images from URLs as textures (#7) ([734d011](https://github.com/wielorzeczownik/pocketjs-net/commit/734d0113e87f404507061e118d2125099db86cda))
+
+### Build System
+
+- Drop engines field from package.json ([ed88a56](https://github.com/wielorzeczownik/pocketjs-net/commit/ed88a564ae5f2fa026b5743e9dd7bcecadd50d9b))
+- Run markdownlint standalone ([32cb08b](https://github.com/wielorzeczownik/pocketjs-net/commit/32cb08becc72ded741870529bc5402150ec504db))
+
+### CI/CD
+
+- Update dependency node to v26 (#5) ([1f6a353](https://github.com/wielorzeczownik/pocketjs-net/commit/1f6a353bcca331ef21e5340fb40e19fdc5b3eb27))
+- Update taiki-e/install-action action to v2.89.1 (#2) ([625ac34](https://github.com/wielorzeczownik/pocketjs-net/commit/625ac34b81070b0a8e16d64ea4f6780e00da8513))
+- Download LLVM from official releases ([bab76d7](https://github.com/wielorzeczownik/pocketjs-net/commit/bab76d72640dc6fd267be6bb3aad83fe26c0d8e5))
+
+### Dependencies
+
+- Lock file maintenance (#6) ([c106925](https://github.com/wielorzeczownik/pocketjs-net/commit/c10692516c6c6d8ca56331c2a5a08881eaa85280))
+- Update dependency mypy to v2.4.1 (#1) ([6495ffc](https://github.com/wielorzeczownik/pocketjs-net/commit/6495ffcd1ca4955831c275caf967ae52ccb2fb38))
+- Update dependency typescript to v6 (#3) ([793c6bb](https://github.com/wielorzeczownik/pocketjs-net/commit/793c6bb3236a01be4d413d3be877e7f349cfb689))
+
 ## [0.1.0] - 2026-11-10
 
 ### Features

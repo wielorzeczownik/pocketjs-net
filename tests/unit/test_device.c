@@ -32,11 +32,11 @@ static void test_formats_firmware(void) {
 static void test_builds_user_agent(void) {
   char text[96];
   TEST_ASSERT_EQUAL_STRING(
-    "PocketJS-net/0.1 (PSP-3000; 04g; 6.61) mbedTLS/3.6.7",
+    "PocketJS-net/1.0 (PSP-3000; 04g; 6.61) mbedTLS/3.6.7",
     device_user_agent(NULL, 3, 0x06060110, "3.6.7", text, sizeof text)
   );
   TEST_ASSERT_EQUAL_STRING(
-    "PocketJS-net/0.1 (PSP; 6.61) mbedTLS/3.6.7",
+    "PocketJS-net/1.0 (PSP; 6.61) mbedTLS/3.6.7",
     device_user_agent(NULL, 42, 0x06060110, "3.6.7", text, sizeof text)
   );
   TEST_ASSERT_EQUAL_STRING(
