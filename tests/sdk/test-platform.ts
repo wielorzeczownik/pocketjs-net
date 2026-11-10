@@ -4,8 +4,24 @@ export const frameCallbacks: (() => void)[] = [];
 const isPresent = (path: string): boolean => files.has(path);
 export { isPresent as existsSync };
 
+export const uploads: string[] = [];
+export const freed: number[] = [];
+
 export const file = (path: string) => ({
   json: () => JSON.parse(files.get(path) ?? '') as unknown,
+  bytes: () => new TextEncoder().encode(files.get(path) ?? ''),
+});
+
+export const mkdirSync = (): void => {};
+
+export const getOps = () => ({
+  uploadImgEntry: (bytes: Uint8Array): number => {
+    uploads.push(new TextDecoder().decode(bytes));
+    return uploads.length;
+  },
+  freeTexture: (handle: number): void => {
+    freed.push(handle);
+  },
 });
 
 export const renameSync = (from: string, target: string): void => {
@@ -13,8 +29,16 @@ export const renameSync = (from: string, target: string): void => {
   files.delete(from);
 };
 
-export const rmSync = (path: string): void => {
+export const rmSync = (
+  path: string,
+  options?: { recursive?: boolean }
+): void => {
   files.delete(path);
+  if (options?.recursive) {
+    for (const key of files.keys()) {
+      if (key.startsWith(path)) files.delete(key);
+    }
+  }
 };
 
 export const write = (path: string, data: string): void => {
@@ -27,3 +51,12 @@ export const onFrame = (callback: () => void): void => {
 
 export const createRoot = <T>(body: (dispose: () => void) => T): T =>
   body(() => {});
+
+export const createResourceSlot = (): never => {
+  throw new Error('not used by these tests');
+};
+export const ResourceImage = createResourceSlot;
+export const createEffect = createResourceSlot;
+export const createSignal = createResourceSlot;
+export const onCleanup = createResourceSlot;
+export const untrack = createResourceSlot;
