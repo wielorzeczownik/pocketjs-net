@@ -229,6 +229,22 @@ static void test_user_agent_sent(void) {
   TEST_ASSERT_NOT_NULL(strstr(body.text, "\"PocketJS-net/0.1 ("));
 }
 
+static void test_app_product_keeps_device_details(void) {
+  body_buffer body = {.length = 0};
+  https_response response = fetch(
+    "user-agent product",
+    (https_request){
+      .url = "https://httpbin.org/user-agent",
+      .product = "MyApp/2",
+      .on_body = keep_body,
+      .context = &body,
+    }
+  );
+  TEST_ASSERT_EQUAL_INT(HTTPS_OK, response.error);
+  TEST_ASSERT_NOT_NULL(strstr(body.text, "\"MyApp/2 (PSP"));
+  TEST_ASSERT_NOT_NULL(strstr(body.text, "mbedTLS/"));
+}
+
 static void test_app_user_agent_replaces_default(void) {
   static const char *const headers[] = {"User-Agent: MyApp/2", NULL};
   body_buffer body = {.length = 0};
@@ -363,6 +379,7 @@ static int run_tests(void) {
   RUN_TEST(test_tls12_negotiated);
   RUN_TEST(test_user_agent_sent);
   RUN_TEST(test_app_user_agent_replaces_default);
+  RUN_TEST(test_app_product_keeps_device_details);
   RUN_TEST(test_plain_http_works);
   RUN_TEST(test_redirect_to_http_refused);
   RUN_TEST(test_expired_refused);

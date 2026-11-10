@@ -46,7 +46,7 @@ Options of `fetchImage` and `RemoteImage`.
 */
 export interface ImageOptions extends Pick<
   FetchOptions,
-  'headers' | 'timeoutMs' | 'maxBytes'
+  'headers' | 'userAgentProduct' | 'timeoutMs' | 'maxBytes'
 > {
   /**
   The longer side is scaled down to this. Defaults to 256, capped at 512.
@@ -101,6 +101,7 @@ async function decode(
     url,
     {
       headers: { Accept: ACCEPTED_TYPES, ...options.headers },
+      userAgentProduct: options.userAgentProduct,
       timeoutMs: options.timeoutMs,
       maxBytes: options.maxBytes,
     },
@@ -247,6 +248,7 @@ export function RemoteImage(properties: RemoteImageProperties): JSX.Element {
       pixels: properties.pixels,
       cache: properties.cache,
       headers: properties.headers,
+      userAgentProduct: properties.userAgentProduct,
       timeoutMs: properties.timeoutMs,
       maxBytes: properties.maxBytes,
     }));

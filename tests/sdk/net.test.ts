@@ -144,3 +144,18 @@ test('adds no content type to a binary body', async () => {
   const body = new Uint8Array(1);
   expect(await sentHeaders({ method: 'POST', body })).toEqual({});
 });
+
+test('sends the product apart from a full User-Agent header', async () => {
+  const answer = fetch('https://a.pl/', {
+    userAgentProduct: 'MyApp/2',
+    headers: { 'User-Agent': 'Bot/1' },
+  });
+  const sent = JSON.parse(files.get(findRequestPath()) ?? '') as {
+    userAgentProduct?: string;
+    headers: Record<string, string>;
+  };
+  answerRequest(COMPLETE_RESULT);
+  await answer;
+  expect(sent.userAgentProduct).toBe('MyApp/2');
+  expect(sent.headers).toEqual({ 'User-Agent': 'Bot/1' });
+});
