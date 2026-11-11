@@ -62,27 +62,78 @@ static void create_data_directory(const char *data_directory) {
   sceIoMkdir(path, DEFAULT_FILE_MODE);
 }
 
-// pocket pack rewrites only PARAM.SFO and ICON0, so the runtime survives in DATA.PSAR.
-static SceUID load_embedded_runtime(const char *program_path) {
+#define RUNTIME_FILE "runtime.prx"
+#define COPY_CHUNK_BYTES (64 * BYTES_PER_KIB)
+
+static SceSize file_size(SceUID file) {
+  SceOff end = sceIoLseek(file, 0, PSP_SEEK_END);
+  return end < 0 ? 0 : (SceSize)end;
+}
+
+// Copies `size` bytes from `source` (already at the start) into a new file at `path`.
+static int copy_to_file(SceUID source, SceSize size, const char *path) {
+  static unsigned char chunk[COPY_CHUNK_BYTES];
+  SceUID target = sceIoOpen(path, PSP_O_WRONLY | PSP_O_CREAT | PSP_O_TRUNC, DEFAULT_FILE_MODE);
+  if (target < 0) {
+    return target;
+  }
+  int result = 0;
+  while (size > 0 && result == 0) {
+    SceSize part = size < sizeof chunk ? size : sizeof chunk;
+    if (
+      sceIoRead(source, chunk, part) != (int)part || sceIoWrite(target, chunk, part) != (int)part
+    ) {
+      result = -1;
+    }
+    size -= part;
+  }
+  sceIoClose(target);
+  if (result) {
+    sceIoRemove(path);
+  }
+  return result;
+}
+
+// pocket pack rewrites only PARAM.SFO and ICON0, so the runtime survives in DATA.PSAR. Real firmware refuses
+// sceKernelLoadModuleByID on a Memory Stick file (PROHIBIT_LOADMODULE_DEVICE; PPSSPP allows it), so the runtime is
+// copied to the data directory and loaded by path. The copy is redone when its size differs, which a new runtime's
+// does in practice.
+static int extract_runtime(const char *program_path, const char *runtime_path) {
   unsigned char header[PBP_HEADER_BYTES];
   unsigned offset = 0;
   SceUID program = sceIoOpen(program_path, PSP_O_RDONLY, 0);
   if (program < 0) {
     return program;
   }
-  SceUID module = -1;
+  int result = -1;
+  SceSize total = file_size(program);
+  sceIoLseek32(program, 0, PSP_SEEK_SET);
   if (sceIoRead(program, header, sizeof header) == (int)sizeof header) {
     memcpy(&offset, header + PBP_RUNTIME_OFFSET_FIELD, sizeof offset);
-    sceIoLseek32(program, (int)offset, PSP_SEEK_SET);
-    module = sceKernelLoadModuleByID(program, 0, NULL);
+    SceSize size = offset < total ? total - offset : 0;
+    SceIoStat existing;
+    if (size && sceIoGetstat(runtime_path, &existing) >= 0 && existing.st_size == (SceOff)size) {
+      result = 0;
+    } else if (size) {
+      sceIoLseek32(program, (int)offset, PSP_SEEK_SET);
+      result = copy_to_file(program, size, runtime_path);
+      log_line("runtime copied rc=%x size=%u\n", result, (unsigned)size);
+    }
   }
   sceIoClose(program);
-  return module;
+  return result;
 }
 
-static int start_runtime(const char *program_path) {
-  SceUID module = load_embedded_runtime(program_path);
-  log_line("load embedded runtime rc=%x\n", module);
+static SceUID load_runtime(const char *program_path, const char *data_directory) {
+  char runtime_path[MAX_PATH];
+  snprintf(runtime_path, sizeof runtime_path, "%s" RUNTIME_FILE, data_directory);
+  int extracted = extract_runtime(program_path, runtime_path);
+  return extracted < 0 ? extracted : sceKernelLoadModule(runtime_path, 0, NULL);
+}
+
+static int start_runtime(const char *program_path, const char *data_directory) {
+  SceUID module = load_runtime(program_path, data_directory);
+  log_line("load runtime rc=%x\n", module);
   if (module < 0) {
     return module;
   }
@@ -113,7 +164,7 @@ int main(int argument_count, char **arguments) {
   log_memory("network ready");
 
   mailbox_prepare(data_directory);
-  if (start_runtime(arguments[0])) {
+  if (start_runtime(arguments[0], data_directory)) {
     log_line("runtime failed\n");
     sceKernelExitGame();
     return 0;
