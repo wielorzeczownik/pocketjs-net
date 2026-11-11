@@ -186,7 +186,7 @@ jobs:
 
       - name: Install the PocketJS PSP toolchain
         run: |
-          sudo apt-get install -y clang llvm
+          sudo apt-get -o Acquire::Retries=5 install -y clang llvm
           echo "POCKETJS_LLVM_BIN=/usr/bin" >>"$GITHUB_ENV"
           echo "POCKET_NEXUS_CACHE_DIR=$RUNNER_TEMP/pocket-nexus" >>"$GITHUB_ENV"
           POCKET_NEXUS_CACHE_DIR="$RUNNER_TEMP/pocket-nexus" bun .pocketjs/tools/cli/bin.mjs target add psp
