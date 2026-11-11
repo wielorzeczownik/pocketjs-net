@@ -1,6 +1,11 @@
 import { beforeEach, expect, test } from 'vitest';
 
-import { clearImageCache, fetchImage } from '../../sdk/image';
+import {
+  clearImageCache,
+  fetchImage,
+  releaseImage,
+  setImageMemoryBudget,
+} from '../../sdk/image';
 import { NetError } from '../../sdk/net';
 import { files, frameCallbacks, freed, uploads } from './test-platform';
 
@@ -55,6 +60,8 @@ async function answerImage(
 beforeEach(() => {
   files.clear();
   files.set('net/ready', '1');
+  clearImageCache();
+  setImageMemoryBudget(4 * 1024 * 1024);
   uploads.length = 0;
   freed.length = 0;
 });
@@ -87,10 +94,39 @@ test('reuses the cached texture without the network', async () => {
     'net/ready',
   ]);
 
+  // The card cache is under test here, so memory keeps nothing.
+  setImageMemoryBudget(0);
+  releaseImage(await first);
   const second = await fetchImage('https://a.pl/a.png');
   expect(requestPaths()).toHaveLength(0);
   expect(second.imageWidth).toBe(50);
   expect(uploads).toEqual(['pixels', 'pixels']);
+});
+
+test('a texture shown again comes from memory, without reading the card', async () => {
+  const first = fetchImage('https://a.pl/a.png');
+  await answerImage({ image: SIZE });
+  releaseImage(await first);
+  expect(freed).toEqual([]);
+  const again = await fetchImage('https://a.pl/a.png');
+  expect(again.handle).toBe(1);
+  expect(uploads).toEqual(['pixels']);
+});
+
+test('over budget, the least recently used unused texture is freed, never one on screen', async () => {
+  setImageMemoryBudget(8);
+  const shown = fetchImage('https://a.pl/shown.png');
+  await answerImage({ image: SIZE });
+  await shown;
+  const old = fetchImage('https://a.pl/old.png');
+  await answerImage({ image: SIZE });
+  releaseImage(await old);
+  const recent = fetchImage('https://a.pl/recent.png');
+  await answerImage({ image: SIZE });
+  releaseImage(await recent);
+  expect(freed).toEqual([2]);
+  setImageMemoryBudget(0);
+  expect(freed).toEqual([2, 3]);
 });
 
 test('downloads the same image once for parallel calls', async () => {
@@ -100,7 +136,8 @@ test('downloads the same image once for parallel calls', async () => {
   expect(requestPaths()).toHaveLength(1);
   await answerImage({ image: SIZE });
   const textures = await Promise.all([first, second]);
-  expect(textures.map((texture) => texture.handle)).toEqual([1, 2]);
+  expect(textures.map((texture) => texture.handle)).toEqual([1, 1]);
+  expect(uploads).toEqual(['pixels']);
 });
 
 test('different options are cached apart', async () => {

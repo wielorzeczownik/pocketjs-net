@@ -41,6 +41,7 @@ const ACCEPTED_TYPES = 'image/jpeg,image/png,image/gif,image/webp';
 const PSM_BY_PIXELS = { rgb565: 0, rgba8888: 3 } as const;
 const FNV_PRIME = 16_777_619;
 const FNV_SEEDS = [2_166_136_261, 3_735_928_559] as const;
+const DEFAULT_MEMORY_BUDGET = 4 * 1024 * 1024;
 
 /**
 Options of `fetchImage` and `RemoteImage`.
@@ -74,6 +75,25 @@ export interface RemoteTexture extends TextureResource {
 }
 
 const inFlight = new Map<string, Promise<WireImage>>();
+
+/**
+An uploaded texture shared by everyone showing the same image. It stays in
+memory after its last user lets go, until the budget needs the room, so showing
+it again skips reading it from the Memory Stick, the slow part on a PSP.
+*/
+interface Resident {
+  key: string;
+  texture: RemoteTexture;
+  bytes: number;
+  users: number;
+}
+
+/* In order of last use, oldest first. A cleared cache forgets its entries here,
+   while byHandle still knows those in use, so they are freed when let go. */
+const resident = new Map<string, Resident>();
+const byHandle = new Map<number, Resident>();
+const uploading = new Map<string, Promise<Resident>>();
+const memory = { budget: DEFAULT_MEMORY_BUDGET };
 
 function hash(text: string, seed: number): string {
   let value = seed;
@@ -145,16 +165,77 @@ async function cached(
   }
 }
 
-function upload(path: string, size: WireImage): RemoteTexture {
-  const handle = getOps().uploadImgEntry?.(file(path).bytes()) ?? -1;
+function upload(
+  path: string,
+  size: WireImage
+): { texture: RemoteTexture; bytes: number } {
+  const bytes = file(path).bytes();
+  const handle = getOps().uploadImgEntry?.(bytes) ?? -1;
   if (handle < 0) throw new NetError('image');
-  return {
+  const texture = {
     handle,
     width: size.textureWidth,
     height: size.textureHeight,
     imageWidth: size.width,
     imageHeight: size.height,
   };
+  return { texture, bytes: bytes.length };
+}
+
+function free(entry: Resident): void {
+  byHandle.delete(entry.texture.handle);
+  getOps().freeTexture?.(entry.texture.handle);
+}
+
+// Frees unused textures, least recently used first, until those left fit the budget.
+function trim(): void {
+  let total = 0;
+  for (const entry of resident.values())
+    if (entry.users === 0) total += entry.bytes;
+  for (const [key, entry] of resident) {
+    if (total <= memory.budget) return;
+    if (entry.users > 0) continue;
+    resident.delete(key);
+    free(entry);
+    total -= entry.bytes;
+  }
+}
+
+function take(key: string, entry: Resident): RemoteTexture {
+  entry.users += 1;
+  resident.delete(key);
+  resident.set(key, entry);
+  return entry.texture;
+}
+
+type Upload = () => Promise<{ texture: RemoteTexture; bytes: number }>;
+
+async function uploadResident(key: string, load: Upload): Promise<Resident> {
+  try {
+    const { texture, bytes } = await load();
+    const entry = { key, texture, bytes, users: 0 };
+    byHandle.set(texture.handle, entry);
+    resident.set(key, entry);
+    return entry;
+  } finally {
+    uploading.delete(key);
+  }
+}
+
+async function residentTexture(
+  key: string,
+  load: Upload
+): Promise<RemoteTexture> {
+  const known = resident.get(key);
+  if (known) return take(key, known);
+  let pending = uploading.get(key);
+  if (!pending) {
+    pending = uploadResident(key, load);
+    uploading.set(key, pending);
+  }
+  const texture = take(key, await pending);
+  trim();
+  return texture;
 }
 
 /**
@@ -175,33 +256,57 @@ export async function fetchImage(
   if (options.cache === false) {
     const decoded = await decode(url, options, request);
     try {
-      return upload(decoded.path, decoded.size);
+      return upload(decoded.path, decoded.size).texture;
     } finally {
       rmSync(decoded.path, { force: true });
     }
   }
   const key = cacheKey(url, maxSide, psm);
-  const size = await cached(key, async (target) => {
-    const decoded = await decode(url, options, request);
-    rmSync(target, { force: true });
-    renameSync(decoded.path, target);
-    return decoded.size;
+  return residentTexture(key, async () => {
+    const size = await cached(key, async (target) => {
+      const decoded = await decode(url, options, request);
+      rmSync(target, { force: true });
+      renameSync(decoded.path, target);
+      return decoded.size;
+    });
+    return upload(`${CACHE_DIRECTORY}/${key}.img`, size);
   });
-  return upload(`${CACHE_DIRECTORY}/${key}.img`, size);
 }
 
 /**
-Frees a texture from `fetchImage`. `RemoteImage` frees its own.
+Lets go of a texture from `fetchImage`. `RemoteImage` lets go of its own. A
+cached texture stays in memory for the next user until the budget needs the
+room; one fetched with `cache: false` is freed at once.
 */
 export function releaseImage(texture: RemoteTexture): void {
-  getOps().freeTexture?.(texture.handle);
+  const entry = byHandle.get(texture.handle);
+  if (!entry) {
+    getOps().freeTexture?.(texture.handle);
+    return;
+  }
+  entry.users = Math.max(0, entry.users - 1);
+  const isForgotten = resident.get(entry.key) !== entry;
+  if (isForgotten && entry.users === 0) free(entry);
+  else trim();
 }
 
 /**
-Deletes every cached image.
+Sets how many bytes of textures nobody shows may stay in memory for reuse.
+Defaults to 4 MiB. Textures on screen are never freed.
+*/
+export function setImageMemoryBudget(bytes: number): void {
+  memory.budget = Math.max(0, bytes);
+  trim();
+}
+
+/**
+Deletes every cached image, on the Memory Stick and in memory. Textures on
+screen stay until they are let go.
 */
 export function clearImageCache(): void {
   rmSync(CACHE_DIRECTORY, { recursive: true, force: true });
+  for (const entry of resident.values()) if (entry.users === 0) free(entry);
+  resident.clear();
 }
 
 /**
