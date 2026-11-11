@@ -12,7 +12,14 @@ export const file = (path: string) => ({
   bytes: () => new TextEncoder().encode(files.get(path) ?? ''),
 });
 
-export const mkdirSync = (): void => {};
+// Like the PSP runtime, which refuses empty path segments such as a trailing slash.
+const checkPath = (path: string): void => {
+  if (path.split('/').includes('')) throw new Error(`fs: invalid path ${path}`);
+};
+
+export const mkdirSync = (path: string): void => {
+  checkPath(path);
+};
 
 export const getOps = () => ({
   uploadImgEntry: (bytes: Uint8Array): number => {
@@ -33,6 +40,7 @@ export const rmSync = (
   path: string,
   options?: { recursive?: boolean }
 ): void => {
+  checkPath(path);
   files.delete(path);
   if (options?.recursive) {
     for (const key of files.keys()) {

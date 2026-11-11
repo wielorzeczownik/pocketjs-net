@@ -33,7 +33,8 @@ import {
   type WireImageRequest,
 } from './net';
 
-const CACHE_DIRECTORY = 'img/';
+// No trailing slash: the PSP runtime refuses paths with an empty segment.
+const CACHE_DIRECTORY = 'img';
 const DEFAULT_MAX_SIDE = 256;
 const MAX_SIDE = 512;
 const ACCEPTED_TYPES = 'image/jpeg,image/png,image/gif,image/webp';
@@ -123,8 +124,8 @@ async function cached(
   key: string,
   load: (target: string) => Promise<WireImage>
 ): Promise<WireImage> {
-  const texturePath = `${CACHE_DIRECTORY}${key}.img`;
-  const sizePath = `${CACHE_DIRECTORY}${key}.json`;
+  const texturePath = `${CACHE_DIRECTORY}/${key}.img`;
+  const sizePath = `${CACHE_DIRECTORY}/${key}.json`;
   if (existsSync(sizePath) && existsSync(texturePath)) {
     return file(sizePath).json() as WireImage;
   }
@@ -186,7 +187,7 @@ export async function fetchImage(
     renameSync(decoded.path, target);
     return decoded.size;
   });
-  return upload(`${CACHE_DIRECTORY}${key}.img`, size);
+  return upload(`${CACHE_DIRECTORY}/${key}.img`, size);
 }
 
 /**
