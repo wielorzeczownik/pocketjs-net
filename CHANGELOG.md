@@ -5,6 +5,12 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.1](https://github.com/wielorzeczownik/pocketjs-net/compare/v1.0.0...v1.0.1) - 2026-11-11
+
+### Bug Fixes
+
+- Drop trailing slash from cache directory (#9) ([115edd4](https://github.com/wielorzeczownik/pocketjs-net/commit/115edd44a10d2520ab9e4c5ee6b5b351a782fc11))
+
 ## [1.0.0](https://github.com/wielorzeczownik/pocketjs-net/compare/v0.1.0...v1.0.0) - 2026-11-10
 
 ### Breaking Changes
