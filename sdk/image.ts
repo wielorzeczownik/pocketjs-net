@@ -1,3 +1,4 @@
+import { after } from '@pocketjs/framework/clock';
 import {
   existsSync,
   file,
@@ -42,6 +43,10 @@ const PSM_BY_PIXELS = { rgb565: 0, rgba8888: 3 } as const;
 const FNV_PRIME = 16_777_619;
 const FNV_SEEDS = [2_166_136_261, 3_735_928_559] as const;
 const DEFAULT_MEMORY_BUDGET = 4 * 1024 * 1024;
+// How long a RemoteImage's src has to stay before a picture not in memory is read or requested. Reading the card
+// and writing a request each hold the frame for tens of ms on a PSP, rows flicked past in a list skip both.
+const SETTLE_SECONDS = 0.15;
+const nothing = (): void => {};
 
 /**
 Options of `fetchImage` and `RemoteImage`.
@@ -106,6 +111,20 @@ function hash(text: string, seed: number): string {
 function cacheKey(url: string, maxSide: number, psm?: number): string {
   const text = JSON.stringify([url, maxSide, psm]);
   return FNV_SEEDS.map((seed) => hash(text, seed)).join('');
+}
+
+function wireRequest(options: ImageOptions): WireImageRequest {
+  const maxSide = Math.min(options.maxSide ?? DEFAULT_MAX_SIDE, MAX_SIDE);
+  const pixels = options.pixels ?? 'auto';
+  return {
+    maxSide,
+    psm: pixels === 'auto' ? undefined : PSM_BY_PIXELS[pixels],
+  };
+}
+
+function isResident(url: string, options: ImageOptions): boolean {
+  const { maxSide, psm } = wireRequest(options);
+  return options.cache !== false && resident.has(cacheKey(url, maxSide, psm));
 }
 
 interface Decoded {
@@ -249,10 +268,8 @@ export async function fetchImage(
   url: string,
   options: ImageOptions = {}
 ): Promise<RemoteTexture> {
-  const maxSide = Math.min(options.maxSide ?? DEFAULT_MAX_SIDE, MAX_SIDE);
-  const pixels = options.pixels ?? 'auto';
-  const psm = pixels === 'auto' ? undefined : PSM_BY_PIXELS[pixels];
-  const request = { maxSide, psm };
+  const request = wireRequest(options);
+  const { maxSide, psm } = request;
   if (options.cache === false) {
     const decoded = await decode(url, options, request);
     try {
@@ -344,9 +361,11 @@ export function RemoteImage(properties: RemoteImageProperties): JSX.Element {
     if (shown.texture) releaseImage(shown.texture);
     shown.texture = undefined;
   };
+  let settle = nothing;
   createEffect(() => {
     const source = properties.src;
     const ticket = slot.begin();
+    settle();
     release();
     if (!source) return;
     const options = untrack(() => ({
@@ -358,17 +377,23 @@ export function RemoteImage(properties: RemoteImageProperties): JSX.Element {
       timeoutMs: properties.timeoutMs,
       maxBytes: properties.maxBytes,
     }));
-    void (async () => {
-      try {
-        const texture = await fetchImage(source, options);
-        if (slot.resolve(ticket, texture)) shown.texture = texture;
-        else releaseImage(texture);
-      } catch (error) {
-        slot.reject(ticket, error);
-      }
-    })();
+    const load = (): void => {
+      void (async () => {
+        try {
+          const texture = await fetchImage(source, options);
+          if (slot.resolve(ticket, texture)) shown.texture = texture;
+          else releaseImage(texture);
+        } catch (error) {
+          slot.reject(ticket, error);
+        }
+      })();
+    };
+    // A texture in memory shows at once, anything else waits for the src to stay a moment.
+    if (isResident(source, options)) load();
+    else settle = after(SETTLE_SECONDS, load);
   });
   onCleanup(() => {
+    settle();
     slot.dispose();
     release();
   });

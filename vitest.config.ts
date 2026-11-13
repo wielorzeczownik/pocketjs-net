@@ -10,6 +10,7 @@ export default defineConfig({
   test: {
     dir: 'tests/sdk',
     alias: {
+      '@pocketjs/framework/clock': platform,
       '@pocketjs/framework/fs': platform,
       '@pocketjs/framework/host': platform,
       '@pocketjs/framework/resource': platform,

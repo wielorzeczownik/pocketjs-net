@@ -67,7 +67,7 @@ import { RemoteImage } from '@wielorzeczownik/pocketjs-net/image';
 />;
 ```
 
-The loader downloads the image, decodes it, scales it down and writes a texture that the app uploads with `uploadImgEntry`. JPEG, PNG, GIF (the first frame) and WebP (the first frame) are supported. The box takes the picture's size unless `style` sets one, and the texture is freed when `src` changes or the component goes away. `fetchImage(url, options)` returns the texture itself for apps that manage it, to be freed with `releaseImage`.
+The loader downloads the image, decodes it, scales it down and writes a texture that the app uploads with `uploadImgEntry`. JPEG, PNG, GIF (the first frame) and WebP (the first frame) are supported. The box takes the picture's size unless `style` sets one, and the texture is freed when `src` changes or the component goes away. A picture not in memory is read or requested only once `src` has stayed for 150 ms, so rows flicked past in a list never touch the Memory Stick. `fetchImage(url, options)` returns the texture itself for apps that manage it, to be freed with `releaseImage`.
 
 | Option      | Default | Limit |
 | ----------- | ------- | ----- |

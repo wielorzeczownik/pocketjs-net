@@ -1,4 +1,12 @@
 export const files = new Map<string, string>();
+// Paths whose native stat fails, as it can while the loader swaps a file.
+const failingStats = new Set<string>();
+export const failStat = (path: string): void => {
+  failingStats.add(path);
+};
+export const clearFailingStats = (): void => {
+  failingStats.clear();
+};
 export const frameCallbacks: (() => void)[] = [];
 
 const isPresent = (path: string): boolean => files.has(path);
@@ -8,6 +16,11 @@ export const uploads: string[] = [];
 export const freed: number[] = [];
 
 export const file = (path: string) => ({
+  exists: (): boolean => {
+    if (failingStats.has(path))
+      throw new Error(`fs: stat ${path}: Unknown error`);
+    return files.has(path);
+  },
   json: () => JSON.parse(files.get(path) ?? '') as unknown,
   bytes: () => new TextEncoder().encode(files.get(path) ?? ''),
 });
@@ -63,6 +76,10 @@ export const createRoot = <T>(body: (dispose: () => void) => T): T =>
 export const createResourceSlot = (): never => {
   throw new Error('not used by these tests');
 };
+
+const nothing = (): void => {};
+export const after = (): (() => void) => nothing;
+
 export const ResourceImage = createResourceSlot;
 export const createEffect = createResourceSlot;
 export const createSignal = createResourceSlot;

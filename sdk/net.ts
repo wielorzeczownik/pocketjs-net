@@ -17,7 +17,10 @@ import { createRoot } from 'solid-js';
 //   ready          exists while a loader serves this protocol
 //   wifi, connect  Wi-Fi status and the network choice
 const NETWORK_DIRECTORY = 'net/';
-const POLL_EVERY_FRAMES = 6;
+// Each poll stats the Memory Stick from the frame loop. While the loader downloads or decodes, the card is busy and
+// a stat can hold the frame for tens of ms, so three polls a second: an answer waits a third of a second at most,
+// little next to a download.
+const POLL_EVERY_FRAMES = 20;
 // Covers joining Wi-Fi in the loader (about 45 s), which happens before the deadline starts.
 const ANSWER_MARGIN_MS = 75_000;
 const DEFAULT_TIMEOUT_MS = 30_000;
