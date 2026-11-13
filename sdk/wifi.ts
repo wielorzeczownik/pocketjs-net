@@ -54,10 +54,11 @@ export interface WifiStatus {
 const statusCache: { latest?: WifiStatus } = {};
 
 function readStatus(): WifiStatus | undefined {
-  const status = file('net/wifi');
-  if (!status.exists()) return undefined;
+  // The loader replaces the file by removing it and renaming a new one in, so even the existence check can fail
+  // mid-swap. An uncaught error in a frame stops a PocketJS app, so any failure here means "no new state".
   try {
-    return status.json() as WifiStatus;
+    const status = file('net/wifi');
+    return status.exists() ? (status.json() as WifiStatus) : undefined;
   } catch {
     return undefined;
   }
