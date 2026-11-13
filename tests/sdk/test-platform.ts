@@ -76,6 +76,10 @@ export const createRoot = <T>(body: (dispose: () => void) => T): T =>
 export const createResourceSlot = (): never => {
   throw new Error('not used by these tests');
 };
+
+const nothing = (): void => {};
+export const after = (): (() => void) => nothing;
+
 export const ResourceImage = createResourceSlot;
 export const createEffect = createResourceSlot;
 export const createSignal = createResourceSlot;

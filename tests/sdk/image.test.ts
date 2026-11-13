@@ -9,7 +9,7 @@ import {
 import { NetError } from '../../sdk/net';
 import { files, frameCallbacks, freed, uploads } from './test-platform';
 
-const FRAMES_PER_POLL = 6;
+const FRAMES_PER_POLL = 20;
 const SIZE = { width: 50, height: 30, textureWidth: 64, textureHeight: 32 };
 
 function requestPaths(): string[] {

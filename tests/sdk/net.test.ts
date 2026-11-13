@@ -3,7 +3,7 @@ import { beforeEach, expect, test, vi as vitest } from 'vitest';
 import { fetch, type FetchOptions, NetError } from '../../sdk/net';
 import { files, frameCallbacks } from './test-platform';
 
-const FRAMES_PER_POLL = 6;
+const FRAMES_PER_POLL = 20;
 const LONGER_THAN_ANY_DEADLINE_MS = 300_000;
 const COMPLETE_RESULT = JSON.stringify({
   error: 'ok',

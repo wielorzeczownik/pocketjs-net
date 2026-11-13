@@ -18,8 +18,9 @@ PSP_HEAP_SIZE_KB(2048);
 #define MAX_PATH 256
 #define BYTES_PER_KIB 1024
 #define DEFAULT_FILE_MODE 0777
-// Lower than the PocketJS threads, so a TLS handshake does not take time from frames.
-#define NETWORK_PRIORITY 48
+// Near the bottom of the user range (111), under every PocketJS thread, a TLS handshake or an image decode takes a
+// second or more of CPU, and gets it only while the runtime waits for the next frame, so frames stay smooth.
+#define NETWORK_PRIORITY 100
 
 static void log_memory(const char *when) {
   log_line(
