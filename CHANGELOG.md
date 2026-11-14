@@ -5,6 +5,20 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.1](https://github.com/wielorzeczownik/pocketjs-net/compare/v1.1.0...v1.1.1) - 2026-11-14
+
+### Bug Fixes
+
+- Keep wifi.status() from throwing while the loader swaps its file (#13) ([6417c3a](https://github.com/wielorzeczownik/pocketjs-net/commit/6417c3ab8d7d89decd80f2791bed8a5b852e6745))
+
+### Performance
+
+- Keep card reads and requests out of the frame loop and run the mailbox thread below every PocketJS thread (#14) ([9175d05](https://github.com/wielorzeczownik/pocketjs-net/commit/9175d058993e134d9e094d048e69a023b075822d))
+
+### CI/CD
+
+- Retry apt downloads on transient network failures (#12) ([c9290ea](https://github.com/wielorzeczownik/pocketjs-net/commit/c9290eacadda241961adfa28a9e210e7c675df95))
+
 ## [1.1.0](https://github.com/wielorzeczownik/pocketjs-net/compare/v1.0.1...v1.1.0) - 2026-11-11
 
 ### Features
