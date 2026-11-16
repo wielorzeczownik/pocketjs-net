@@ -5,6 +5,22 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.2](https://github.com/wielorzeczownik/pocketjs-net/compare/v1.1.1...v1.1.2) - 2026-11-16
+
+### CI/CD
+
+- Update dependency astral-sh/uv to v0.13.8 (#18) ([ab1a343](https://github.com/wielorzeczownik/pocketjs-net/commit/ab1a3434737001fa34ae57ed34763d94b0952a1f))
+- Update softprops/action-gh-release action to v3.0.4 (#19) ([4bd75f0](https://github.com/wielorzeczownik/pocketjs-net/commit/4bd75f0d3964965cfdb8a3cbc69e669e63742416))
+- Update dependency prettier to v3.10.1 (#20) ([8aa2da3](https://github.com/wielorzeczownik/pocketjs-net/commit/8aa2da3d1defb5795bdd8103cddbc460a9fee3b7))
+- Update taiki-e/install-action action to v2.90.3 (#21) ([35aa7c4](https://github.com/wielorzeczownik/pocketjs-net/commit/35aa7c4accd5a96ba13412433fd921e266fb9531))
+
+### Dependencies
+
+- Lock file maintenance (#22) ([a0a9267](https://github.com/wielorzeczownik/pocketjs-net/commit/a0a92671e2b41ea0b872f8805503a7abfd69033e))
+- Update dependency solid-js to v1.9.19 (#16) ([a08f16e](https://github.com/wielorzeczownik/pocketjs-net/commit/a08f16e797badcf21dbee51437553d767b4c6c05))
+- Update dependency vite to v8.3.8 (#17) ([96922a8](https://github.com/wielorzeczownik/pocketjs-net/commit/96922a8cf0ea90ef61794d285c5208f6b597775e))
+- Update dependency ruff to v0.17.5 (#15) ([a3dd656](https://github.com/wielorzeczownik/pocketjs-net/commit/a3dd656083f2690f8d8a75ef7d858475242c670b))
+
 ## [1.1.1](https://github.com/wielorzeczownik/pocketjs-net/compare/v1.1.0...v1.1.1) - 2026-11-14
 
 ### Bug Fixes
