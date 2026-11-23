@@ -5,6 +5,17 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0](https://github.com/wielorzeczownik/pocketjs-net/compare/v1.1.2...v1.2.0) - 2026-11-23
+
+### Features
+
+- Preload images and read cached textures in one card read (#32) ([b583adf](https://github.com/wielorzeczownik/pocketjs-net/commit/b583adf52232e5787d32ff62452a83b887bb1879))
+
+### Dependencies
+
+- Update dependency solid-js to v1.9.20 (#24) ([cb3bc9b](https://github.com/wielorzeczownik/pocketjs-net/commit/cb3bc9b6a2e89a89e74a838fe0950d6e888cf218))
+- Update dependency ruff to v0.17.6 (#23) ([c46124f](https://github.com/wielorzeczownik/pocketjs-net/commit/c46124f4f144d3e83177e8da9c26906734e6a61c))
+
 ## [1.1.2](https://github.com/wielorzeczownik/pocketjs-net/compare/v1.1.1...v1.1.2) - 2026-11-16
 
 ### CI/CD

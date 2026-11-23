@@ -226,7 +226,7 @@ static void test_user_agent_sent(void) {
   );
   TEST_ASSERT_EQUAL_INT(HTTPS_OK, response.error);
   TEST_ASSERT_EQUAL_INT(200, response.status);
-  TEST_ASSERT_NOT_NULL(strstr(body.text, "\"PocketJS-net/1.1 ("));
+  TEST_ASSERT_NOT_NULL(strstr(body.text, "\"PocketJS-net/1.2 ("));
 }
 
 static void test_app_product_keeps_device_details(void) {
