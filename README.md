@@ -78,7 +78,7 @@ The loader downloads the image, decodes it, scales it down and writes a texture 
 | `timeoutMs` | 30 s    | 120 s |
 | `maxBytes`  | 512 KiB | 1 MiB |
 
-`pixels: 'auto'` gives `rgba8888` to images with transparency and `rgb565`, half the memory, to the rest. Decoded textures are kept in `img/` in the app's data directory and reused for the same URL and options, also after a restart. There is no HTTP revalidation: change the URL or call `clearImageCache()` when an image changes. A texture nobody shows stays in memory for the next user of the same URL and options, up to 4 MiB of such textures (`setImageMemoryBudget(bytes)`), so showing it again skips the Memory Stick. Besides the codes of `fetch`, an image fails with `http` (with `status`) for a status outside 200 to 299 and with `image` for a picture that cannot be decoded.
+`pixels: 'auto'` gives `rgba8888` to images with transparency and `rgb565`, half the memory, to the rest. Decoded textures are kept in `img/` in the app's data directory and reused for the same URL and options, also after a restart. There is no HTTP revalidation: change the URL or call `clearImageCache()` when an image changes. A texture nobody shows stays in memory for the next user of the same URL and options, up to 4 MiB of such textures (`setImageMemoryBudget(bytes)`), so showing it again skips the Memory Stick. `await preloadImages(urls, options)` behind a loading screen puts textures in memory ahead of time, as baked images are, and returns the URLs that failed. Besides the codes of `fetch`, an image fails with `http` (with `status`) for a status outside 200 to 299 and with `image` for a picture that cannot be decoded.
 
 ```ts
 import { wifi } from '@wielorzeczownik/pocketjs-net/wifi';

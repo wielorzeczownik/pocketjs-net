@@ -16,7 +16,8 @@
 #define PSM_5650 0
 #define PSM_8888 3
 
-static unsigned char target[IMAGE_HEADER_BYTES + (IMAGE_MAX_SIDE * IMAGE_MAX_SIDE * 4)];
+static unsigned char
+  target[IMAGE_HEADER_BYTES + (IMAGE_MAX_SIDE * IMAGE_MAX_SIDE * 4) + IMAGE_TRAILER_BYTES];
 static long target_length;
 
 void setUp(void) {
@@ -158,7 +159,9 @@ static void png_keeps_alpha_pixels_and_pads_the_texture(void) {
   TEST_ASSERT_EQUAL_UINT(2, size.texture_height);
   const unsigned char header[] = {4, 0, 2, 0, PSM_8888, 0, 0, 0};
   TEST_ASSERT_EQUAL_MEMORY(header, target, sizeof header);
-  TEST_ASSERT_EQUAL_INT(IMAGE_HEADER_BYTES + (4 * 2 * 4), target_length);
+  TEST_ASSERT_EQUAL_INT(IMAGE_HEADER_BYTES + (4 * 2 * 4) + IMAGE_TRAILER_BYTES, target_length);
+  const unsigned char trailer[] = {3, 0, 2, 0};
+  TEST_ASSERT_EQUAL_MEMORY(trailer, target + target_length - IMAGE_TRAILER_BYTES, sizeof trailer);
   TEST_ASSERT_EQUAL_MEMORY(rgba, pixel(&size, 0, 0, 4), 12);
   TEST_ASSERT_EQUAL_MEMORY(rgba + 12, pixel(&size, 1, 0, 4), 12);
   const unsigned char empty[4] = {0};

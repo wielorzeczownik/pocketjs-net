@@ -21,6 +21,7 @@
 #define HEADER_WIDTH_OFFSET 0
 #define HEADER_HEIGHT_OFFSET 2
 #define HEADER_PIXELS_OFFSET 4
+#define TRAILER_HEIGHT_OFFSET 2
 #define FIVE_BIT_DROP 3U
 #define SIX_BIT_DROP 2U
 #define RGB565_GREEN_SHIFT 5U
@@ -112,6 +113,12 @@ writer_begin(writer *output, unsigned width, unsigned height, int has_alpha, uns
     if (fwrite(output->row, row_bytes(output), 1, output->target) != 1) {
       return IMAGE_STORAGE;
     }
+  }
+  unsigned char trailer[IMAGE_TRAILER_BYTES];
+  store_little_endian_16(trailer, output->size.width);
+  store_little_endian_16(trailer + TRAILER_HEIGHT_OFFSET, output->size.height);
+  if (fwrite(trailer, sizeof trailer, 1, output->target) != 1) {
+    return IMAGE_STORAGE;
   }
   return IMAGE_OK;
 }
