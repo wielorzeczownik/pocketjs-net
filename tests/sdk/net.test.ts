@@ -47,7 +47,7 @@ async function sentHeaders(
   options: FetchOptions
 ): Promise<Record<string, string>> {
   const answer = fetch('https://a.pl/', options);
-  const sent = JSON.parse(files.get(findRequestPath()) ?? '') as {
+  const sent = JSON.parse(files.get(findRequestPath()) as string) as {
     headers: Record<string, string>;
   };
   answerRequest(COMPLETE_RESULT);
@@ -150,7 +150,7 @@ test('sends the product apart from a full User-Agent header', async () => {
     userAgentProduct: 'MyApp/2',
     headers: { 'User-Agent': 'Bot/1' },
   });
-  const sent = JSON.parse(files.get(findRequestPath()) ?? '') as {
+  const sent = JSON.parse(files.get(findRequestPath()) as string) as {
     userAgentProduct?: string;
     headers: Record<string, string>;
   };

@@ -1,4 +1,4 @@
-export const files = new Map<string, string>();
+export const files = new Map<string, string | Uint8Array>();
 // Paths whose native stat fails, as it can while the loader swaps a file.
 const failingStats = new Set<string>();
 export const failStat = (path: string): void => {
@@ -12,7 +12,7 @@ export const frameCallbacks: (() => void)[] = [];
 const isPresent = (path: string): boolean => files.has(path);
 export { isPresent as existsSync };
 
-export const uploads: string[] = [];
+export const uploads: number[] = [];
 export const freed: number[] = [];
 
 export const file = (path: string) => ({
@@ -21,8 +21,14 @@ export const file = (path: string) => ({
       throw new Error(`fs: stat ${path}: Unknown error`);
     return files.has(path);
   },
-  json: () => JSON.parse(files.get(path) ?? '') as unknown,
-  bytes: () => new TextEncoder().encode(files.get(path) ?? ''),
+  json: () => JSON.parse(String(files.get(path) ?? '')) as unknown,
+  bytes: (): Uint8Array => {
+    const content = files.get(path);
+    if (content === undefined) throw new Error(`fs: read ${path}: missing`);
+    return typeof content === 'string'
+      ? new TextEncoder().encode(content)
+      : content;
+  },
 });
 
 // Like the PSP runtime, which refuses empty path segments such as a trailing slash.
@@ -36,7 +42,7 @@ export const mkdirSync = (path: string): void => {
 
 export const getOps = () => ({
   uploadImgEntry: (bytes: Uint8Array): number => {
-    uploads.push(new TextDecoder().decode(bytes));
+    uploads.push(bytes.length);
     return uploads.length;
   },
   freeTexture: (handle: number): void => {

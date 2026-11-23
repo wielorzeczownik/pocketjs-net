@@ -5,6 +5,7 @@
 #define IMAGE_MAX_SOURCE_SIDE 8192
 #define IMAGE_MAX_SOURCE_BYTES (1024 * 1024)
 #define IMAGE_HEADER_BYTES 8
+#define IMAGE_TRAILER_BYTES 4
 
 typedef enum {
   IMAGE_OK = 0,

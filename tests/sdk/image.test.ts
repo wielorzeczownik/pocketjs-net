@@ -3,6 +3,7 @@ import { beforeEach, expect, test } from 'vitest';
 import {
   clearImageCache,
   fetchImage,
+  preloadImages,
   releaseImage,
   setImageMemoryBudget,
 } from '../../sdk/image';
@@ -11,6 +12,17 @@ import { files, frameCallbacks, freed, uploads } from './test-platform';
 
 const FRAMES_PER_POLL = 20;
 const SIZE = { width: 50, height: 30, textureWidth: 64, textureHeight: 32 };
+const ENTRY_BYTES = 8 + 64 * 32 * 2;
+
+function textureFile(): Uint8Array {
+  const bytes = new Uint8Array(ENTRY_BYTES + 4);
+  const view = new DataView(bytes.buffer);
+  view.setUint16(0, SIZE.textureWidth, true);
+  view.setUint16(2, SIZE.textureHeight, true);
+  view.setUint16(ENTRY_BYTES, SIZE.width, true);
+  view.setUint16(ENTRY_BYTES + 2, SIZE.height, true);
+  return bytes;
+}
 
 function requestPaths(): string[] {
   return files
@@ -36,13 +48,13 @@ async function answerImage(
   await settleMicrotasks();
   const requestPath = files.keys().find((path) => path.endsWith('.req'));
   if (requestPath === undefined) throw new Error('no request was written');
-  const sent = JSON.parse(files.get(requestPath) ?? '') as Record<
+  const sent = JSON.parse(String(files.get(requestPath))) as Record<
     string,
     unknown
   >;
   files.delete(requestPath);
   const stem = requestPath.slice(0, -'.req'.length);
-  files.set(`${stem}.${output}`, 'pixels');
+  files.set(`${stem}.${output}`, output === 'img' ? textureFile() : 'body');
   files.set(
     `${stem}.res`,
     JSON.stringify({
@@ -89,7 +101,7 @@ test('reuses the cached texture without the network', async () => {
   await answerImage({ image: SIZE });
   await first;
   const paths = files.keys().toArray();
-  expect(paths.filter((path) => path.startsWith('img/'))).toHaveLength(2);
+  expect(paths.filter((path) => path.startsWith('img/'))).toHaveLength(1);
   expect(paths.filter((path) => path.startsWith('net/'))).toEqual([
     'net/ready',
   ]);
@@ -100,7 +112,7 @@ test('reuses the cached texture without the network', async () => {
   const second = await fetchImage('https://a.pl/a.png');
   expect(requestPaths()).toHaveLength(0);
   expect(second.imageWidth).toBe(50);
-  expect(uploads).toEqual(['pixels', 'pixels']);
+  expect(uploads).toEqual([ENTRY_BYTES, ENTRY_BYTES]);
 });
 
 test('a texture shown again comes from memory, without reading the card', async () => {
@@ -110,11 +122,11 @@ test('a texture shown again comes from memory, without reading the card', async 
   expect(freed).toEqual([]);
   const again = await fetchImage('https://a.pl/a.png');
   expect(again.handle).toBe(1);
-  expect(uploads).toEqual(['pixels']);
+  expect(uploads).toEqual([ENTRY_BYTES]);
 });
 
 test('over budget, the least recently used unused texture is freed, never one on screen', async () => {
-  setImageMemoryBudget(8);
+  setImageMemoryBudget(ENTRY_BYTES);
   const shown = fetchImage('https://a.pl/shown.png');
   await answerImage({ image: SIZE });
   await shown;
@@ -137,7 +149,7 @@ test('downloads the same image once for parallel calls', async () => {
   await answerImage({ image: SIZE });
   const textures = await Promise.all([first, second]);
   expect(textures.map((texture) => texture.handle)).toEqual([1, 1]);
-  expect(uploads).toEqual(['pixels']);
+  expect(uploads).toEqual([ENTRY_BYTES]);
 });
 
 test('different options are cached apart', async () => {
@@ -183,4 +195,30 @@ test('clearing the cache forces a new download', async () => {
   expect(requestPaths()).toHaveLength(1);
   await answerImage({ image: SIZE });
   await second;
+});
+
+test('an old cache file without the size is downloaded again', async () => {
+  const first = fetchImage('https://a.pl/a.png');
+  await answerImage({ image: SIZE });
+  setImageMemoryBudget(0);
+  releaseImage(await first);
+  const path = files.keys().find((key) => key.startsWith('img/')) ?? '';
+  files.set(path, textureFile().subarray(0, ENTRY_BYTES));
+  const second = fetchImage('https://a.pl/a.png');
+  await settleMicrotasks();
+  expect(requestPaths()).toHaveLength(1);
+  await answerImage({ image: SIZE });
+  const downloaded = await second;
+  expect(downloaded.imageWidth).toBe(50);
+});
+
+test('preloaded images stay in memory and failures are listed', async () => {
+  const preload = preloadImages(['https://a.pl/a.png', 'https://a.pl/b.png']);
+  await answerImage({ image: SIZE });
+  await answerImage({ status: 404 }, 'body');
+  const failed = await preload;
+  expect(failed.map((entry) => entry.url)).toEqual(['https://a.pl/b.png']);
+  const shown = await fetchImage('https://a.pl/a.png');
+  expect(shown.handle).toBe(1);
+  expect(uploads).toEqual([ENTRY_BYTES]);
 });

@@ -1,12 +1,5 @@
 import { after } from '@pocketjs/framework/clock';
-import {
-  existsSync,
-  file,
-  mkdirSync,
-  renameSync,
-  rmSync,
-  write,
-} from '@pocketjs/framework/fs';
+import { file, mkdirSync, renameSync, rmSync } from '@pocketjs/framework/fs';
 import { getOps } from '@pocketjs/framework/host';
 import {
   ResourceImage,
@@ -30,7 +23,6 @@ import {
   NetError,
   outputPath,
   send,
-  type WireImage,
   type WireImageRequest,
 } from './net';
 
@@ -40,6 +32,10 @@ const DEFAULT_MAX_SIDE = 256;
 const MAX_SIDE = 512;
 const ACCEPTED_TYPES = 'image/jpeg,image/png,image/gif,image/webp';
 const PSM_BY_PIXELS = { rgb565: 0, rgba8888: 3 } as const;
+const HEADER_BYTES = 8;
+const TRAILER_BYTES = 4;
+const BYTES_PER_PIXEL = 2;
+const BYTES_PER_PIXEL_WITH_ALPHA = 4;
 const FNV_PRIME = 16_777_619;
 const FNV_SEEDS = [2_166_136_261, 3_735_928_559] as const;
 const DEFAULT_MEMORY_BUDGET = 4 * 1024 * 1024;
@@ -79,7 +75,7 @@ export interface RemoteTexture extends TextureResource {
   readonly imageHeight: number;
 }
 
-const inFlight = new Map<string, Promise<WireImage>>();
+const inFlight = new Map<string, Promise<void>>();
 
 /**
 An uploaded texture shared by everyone showing the same image. It stays in
@@ -127,16 +123,11 @@ function isResident(url: string, options: ImageOptions): boolean {
   return options.cache !== false && resident.has(cacheKey(url, maxSide, psm));
 }
 
-interface Decoded {
-  path: string;
-  size: WireImage;
-}
-
 async function decode(
   url: string,
   options: ImageOptions,
   request: WireImageRequest
-): Promise<Decoded> {
+): Promise<string> {
   const delivery = await send(
     url,
     {
@@ -156,49 +147,68 @@ async function decode(
     rmSync(path, { force: true });
     throw new NetError('protocol');
   }
-  return { path, size: delivery.image };
+  return path;
+}
+
+const readUint16 = (bytes: Uint8Array, offset: number): number =>
+  bytes[offset] | (bytes[offset + 1] << 8);
+
+function readTexture(path: string): Uint8Array | undefined {
+  let bytes: Uint8Array;
+  try {
+    bytes = file(path).bytes();
+  } catch {
+    return undefined;
+  }
+  if (bytes.length < HEADER_BYTES) return undefined;
+  const bytesPerPixel =
+    bytes[4] === PSM_BY_PIXELS.rgba8888
+      ? BYTES_PER_PIXEL_WITH_ALPHA
+      : BYTES_PER_PIXEL;
+  const pixels = readUint16(bytes, 0) * readUint16(bytes, 2) * bytesPerPixel;
+  return bytes.length === HEADER_BYTES + pixels + TRAILER_BYTES
+    ? bytes
+    : undefined;
 }
 
 async function cached(
   key: string,
-  load: (target: string) => Promise<WireImage>
-): Promise<WireImage> {
-  const texturePath = `${CACHE_DIRECTORY}/${key}.img`;
-  const sizePath = `${CACHE_DIRECTORY}/${key}.json`;
-  if (existsSync(sizePath) && existsSync(texturePath)) {
-    return file(sizePath).json() as WireImage;
-  }
+  download: (target: string) => Promise<void>
+): Promise<Uint8Array> {
+  const path = `${CACHE_DIRECTORY}/${key}.img`;
+  const stored = readTexture(path);
+  if (stored) return stored;
   const running = inFlight.get(key);
-  if (running) return running;
-  const loading = (async () => {
-    mkdirSync(CACHE_DIRECTORY);
-    const size = await load(texturePath);
-    write(sizePath, JSON.stringify(size));
-    return size;
-  })();
-  inFlight.set(key, loading);
-  try {
-    return await loading;
-  } finally {
-    inFlight.delete(key);
+  if (running) await running;
+  else {
+    const loading = (async () => {
+      mkdirSync(CACHE_DIRECTORY);
+      await download(path);
+    })();
+    inFlight.set(key, loading);
+    try {
+      await loading;
+    } finally {
+      inFlight.delete(key);
+    }
   }
+  const bytes = readTexture(path);
+  if (!bytes) throw new NetError('image');
+  return bytes;
 }
 
-function upload(
-  path: string,
-  size: WireImage
-): { texture: RemoteTexture; bytes: number } {
-  const bytes = file(path).bytes();
-  const handle = getOps().uploadImgEntry?.(bytes) ?? -1;
+function upload(bytes: Uint8Array): { texture: RemoteTexture; bytes: number } {
+  const entry = bytes.subarray(0, bytes.length - TRAILER_BYTES);
+  const handle = getOps().uploadImgEntry?.(entry) ?? -1;
   if (handle < 0) throw new NetError('image');
   const texture = {
     handle,
-    width: size.textureWidth,
-    height: size.textureHeight,
-    imageWidth: size.width,
-    imageHeight: size.height,
+    width: readUint16(bytes, 0),
+    height: readUint16(bytes, 2),
+    imageWidth: readUint16(bytes, entry.length),
+    imageHeight: readUint16(bytes, entry.length + 2),
   };
-  return { texture, bytes: bytes.length };
+  return { texture, bytes: entry.length };
 }
 
 function free(entry: Resident): void {
@@ -271,23 +281,46 @@ export async function fetchImage(
   const request = wireRequest(options);
   const { maxSide, psm } = request;
   if (options.cache === false) {
-    const decoded = await decode(url, options, request);
+    const path = await decode(url, options, request);
     try {
-      return upload(decoded.path, decoded.size).texture;
+      const bytes = readTexture(path);
+      if (!bytes) throw new NetError('image');
+      return upload(bytes).texture;
     } finally {
-      rmSync(decoded.path, { force: true });
+      rmSync(path, { force: true });
     }
   }
   const key = cacheKey(url, maxSide, psm);
   return residentTexture(key, async () => {
-    const size = await cached(key, async (target) => {
-      const decoded = await decode(url, options, request);
+    const bytes = await cached(key, async (target) => {
+      const path = await decode(url, options, request);
       rmSync(target, { force: true });
-      renameSync(decoded.path, target);
-      return decoded.size;
+      renameSync(path, target);
     });
-    return upload(`${CACHE_DIRECTORY}/${key}.img`, size);
+    return upload(bytes);
   });
+}
+
+/**
+Loads images into memory ahead of time, as baked images are, so a
+`RemoteImage` with the same URL and options shows at once. Call it behind a
+loading screen. Only what fits the memory budget stays (`setImageMemoryBudget`).
+
+@returns The URLs that failed, with their errors.
+*/
+export async function preloadImages(
+  urls: readonly string[],
+  options: ImageOptions = {}
+): Promise<{ url: string; error: unknown }[]> {
+  const failed: { url: string; error: unknown }[] = [];
+  for (const url of urls) {
+    try {
+      releaseImage(await fetchImage(url, options));
+    } catch (error) {
+      failed.push({ url, error });
+    }
+  }
+  return failed;
 }
 
 /**
