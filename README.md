@@ -6,6 +6,10 @@
   <img src="https://img.shields.io/badge/C-A8B9CC?style=flat-square&logo=c&logoColor=white" alt="C"/> <img src="https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript"/> <img src="https://img.shields.io/badge/PSP-003791?style=flat-square&logo=playstation&logoColor=white" alt="PSP"/>
 </p>
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/wielorzeczownik/pocketjs-net/main/assets/logo.svg" alt="PocketJS net logo" width="300" />
+</p>
+
 HTTPS and HTTP for [PocketJS](https://github.com/pocket-nexus/pocketjs) apps on the PSP. Requests go straight over Wi-Fi, with no relay server, no PocketJS fork and no `seplugins` plugin. It needs the ARK custom firmware.
 
 The game's `EBOOT.PBP` is a small loader. It connects to Wi-Fi, sets up TLS with curl and Mbed TLS, starts the unchanged PocketJS runtime packed into the same file, and serves the app's requests in the background.
