@@ -18,7 +18,7 @@ env:
   # renovate: datasource=github-releases depName=astral-sh/uv
   UV_VERSION: 0.13.9
   # renovate: datasource=github-releases depName=llvm/llvm-project extractVersion=^llvmorg-(?<version>.+)$
-  LLVM_VERSION: 23.1.5
+  LLVM_VERSION: 23.1.6
 
 jobs:
   checks:
