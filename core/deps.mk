@@ -6,7 +6,6 @@ DEP_ROOTS := $(CONAN_ROOT_LIBCURL) $(CONAN_ROOT_MBEDTLS) $(CONAN_ROOT_ZLIB) $(CO
 INCDIR += $(addsuffix /include,$(DEP_ROOTS)) $(CORE)config
 LIBDIR += $(addsuffix /lib,$(DEP_ROOTS))
 CFLAGS += -O2 -G0 -Wall -Wextra -Wconversion -Wsign-conversion -Wshadow -Wstrict-prototypes -Werror
-CFLAGS += $(if $(EMULATOR_WEAK_RANDOM),-DEMULATOR_WEAK_RANDOM)
 CFLAGS += '-DMBEDTLS_USER_CONFIG_FILE=<mbedtls_psp.h>' -DCURL_STATICLIB
 BUILD_PRX = 1
 EXTRA_TARGETS = EBOOT.PBP

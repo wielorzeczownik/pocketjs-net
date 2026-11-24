@@ -45,7 +45,7 @@ typedef struct {
 } transfer;
 
 int https_init(void) {
-  log_line("rng=%s\n", hardware_random_source);
+  log_line("rng=%s\n", hardware_random_source());
   psa_status_t status = psa_crypto_init();
   log_line("psa_crypto_init=%d\n", (int)status);
   if (status != PSA_SUCCESS) {

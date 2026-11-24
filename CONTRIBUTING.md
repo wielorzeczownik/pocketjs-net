@@ -81,7 +81,7 @@ To apply autofixable findings instead of just checking: `make format` and `npm r
 - `make app-emulator PROJECT=<app folder>` builds an app and runs it in PPSSPP.
 - On a console, the loader writes `PSP/SAVEDATA/POCKETJS/<game folder>/net.log`, recreated at every start.
 
-PPSSPP has no KIRK, so emulator builds use weak, predictable randomness. They go to separate folders and `make runtime` refuses them. Never run them on a console.
+PPSSPP has no KIRK. The same build detects PPSSPP through its `kemulator:` device and only there falls back to weak, predictable randomness. A console never answers `kemulator:`, so it always uses KIRK and fails closed without it.
 
 ## Code style
 

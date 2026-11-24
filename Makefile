@@ -14,12 +14,13 @@ LOADER := $(ROOT)/loader
 CONSOLE_TESTS := $(ROOT)/tests/console
 UNIT_TESTS := $(ROOT)/tests/unit
 TEST_OUTPUT := $(ROOT)/dist/test
-RUNTIME_DIR := $(ROOT)/dist/runtime/$(if $(EMULATOR),psp-emulator,psp)
+RUNTIME_DIR := $(ROOT)/dist/runtime/psp
 GAME_FOLDER = $(or $(FOLDER),$(notdir $(PROJECT)))
 APP_EMULATOR_STICK = $(PROJECT)/dist/ppsspp/.config/ppsspp
 RUNTIME_PRX = $(FRAMEWORK)/programs/psp/target/mipsel-sony-psp/release/pocketjs-psp.prx
 EMULATOR_HOME := $(CONSOLE_TESTS)/.run/home
 EMULATOR_STICK := $(EMULATOR_HOME)/.config/ppsspp
+PPSSPP_CONFIG := printf '[General]\nFirstRun = False\n[Network]\nEnableWlan = True\n[System]\nEnableWlan = True\n'
 
 -include $(ROOT)/deps/conandeps.mk
 
@@ -190,11 +191,10 @@ check: format-check lint test analyze build typecheck typecheck-python
 runtime: $(ROOT)/deps/conandeps.mk
 	cd $(FRAMEWORK) && bun tools/runtime/psp.ts --out=$(RUNTIME_DIR)
 	$(MAKE) -C $(LOADER) clean >/dev/null
-	$(MAKE) -C $(LOADER) PSP_EBOOT_PSAR=$(RUNTIME_PRX) $(if $(EMULATOR),EMULATOR_WEAK_RANDOM=1) >/dev/null
+	$(MAKE) -C $(LOADER) PSP_EBOOT_PSAR=$(RUNTIME_PRX) >/dev/null
 	cp $(LOADER)/EBOOT.PBP $(RUNTIME_DIR)/EBOOT.PBP
 	$(MAKE) -C $(LOADER) clean >/dev/null
 	node $(ROOT)/scripts/stamp-runtime.mjs $(RUNTIME_DIR)
-	$(if $(EMULATOR),,! )strings -a $(RUNTIME_DIR)/EBOOT.PBP | grep -q EMULATOR-ONLY
 
 package: runtime
 	test -n "$(APP)" && test -n "$(OUT)" || { \
@@ -215,11 +215,10 @@ console-tests: $(ROOT)/deps/conandeps.mk
 
 emulator: $(ROOT)/deps/conandeps.mk
 	$(MAKE) -C $(CONSOLE_TESTS) clean >/dev/null
-	$(MAKE) -C $(CONSOLE_TESTS) EMULATOR_WEAK_RANDOM=1 >/dev/null
+	$(MAKE) -C $(CONSOLE_TESTS) >/dev/null
 	rm -rf $(EMULATOR_HOME)
 	mkdir -p $(EMULATOR_STICK)/PSP/SYSTEM
-	printf '[General]\nFirstRun = False\n[Network]\nEnableWlan = True\n[System]\nEnableWlan = True\n' \
-		> $(EMULATOR_STICK)/PSP/SYSTEM/ppsspp.ini
+	$(PPSSPP_CONFIG) > $(EMULATOR_STICK)/PSP/SYSTEM/ppsspp.ini
 	HOME=$(EMULATOR_HOME) $(PPSSPP) $(CONSOLE_TESTS)/EBOOT.PBP \
 		> $(CONSOLE_TESTS)/.run/ppsspp.out 2>&1 & emulator=$$!; \
 	for second in $$(seq 1 120); do \
@@ -231,18 +230,13 @@ emulator: $(ROOT)/deps/conandeps.mk
 	$(MAKE) -C $(CONSOLE_TESTS) clean >/dev/null; \
 	cat $(EMULATOR_STICK)/mbed.log
 
-.PHONY: app-setup app-check app-build app-emulator clean
+.PHONY: app-setup app-build app-emulator clean
 
 app-setup:
 	test -n "$(PROJECT)" || { echo "usage: make app-setup PROJECT=<app folder>" >&2; exit 2; }
 	$(call link_pocketjs,$(PROJECT))
 	mkdir -p "$(PROJECT)/node_modules/@wielorzeczownik"
 	ln -sfn $(ROOT) "$(PROJECT)/node_modules/@wielorzeczownik/pocketjs-net"
-
-app-check:
-	test -n "$(PROJECT)" || { echo "usage: make app-check PROJECT=<app folder>" >&2; exit 2; }
-	cd $(FRAMEWORK) && bun tools/pocket.ts check --manifest "$(PROJECT)/pocket.app.json" \
-		--project-root "$(PROJECT)" --target psp-runtime
 
 app-build:
 	test -n "$(PROJECT)" || { \
@@ -251,16 +245,14 @@ app-build:
 	cd $(FRAMEWORK) && bun tools/pocket.ts compile --manifest "$(PROJECT)/pocket.app.json" \
 		--project-root "$(PROJECT)" --target psp-runtime --outdir "$(PROJECT)/dist" \
 		--plan-dir "$(PROJECT)/.pocket" --output "$(PROJECT)/dist/app.pocket"
-	$(MAKE) -C $(ROOT) package APP="$(PROJECT)/dist/app.pocket" OUT="$(PROJECT)/dist/game$(if $(EMULATOR),-emulator)" \
+	$(MAKE) -C $(ROOT) package APP="$(PROJECT)/dist/app.pocket" OUT="$(PROJECT)/dist/game" \
 		TITLE="$(TITLE)"
 
-# Builds the app with the weak emulator-only randomness and runs it in PPSSPP.
 app-emulator:
-	$(MAKE) -C $(ROOT) app-build PROJECT="$(PROJECT)" TITLE="$(TITLE)" EMULATOR=1
+	$(MAKE) -C $(ROOT) app-build PROJECT="$(PROJECT)" TITLE="$(TITLE)"
 	mkdir -p "$(APP_EMULATOR_STICK)/PSP/SYSTEM" "$(APP_EMULATOR_STICK)/PSP/GAME/$(GAME_FOLDER)"
-	test -f "$(APP_EMULATOR_STICK)/PSP/SYSTEM/ppsspp.ini" || printf '[General]\nFirstRun = False\n[Network]\nEnableWlan = True\n[System]\nEnableWlan = True\n' \
-		> "$(APP_EMULATOR_STICK)/PSP/SYSTEM/ppsspp.ini"
-	cp "$(PROJECT)/dist/game-emulator/EBOOT.PBP" "$(PROJECT)/dist/game-emulator/app.pocket" \
+	test -f "$(APP_EMULATOR_STICK)/PSP/SYSTEM/ppsspp.ini" || $(PPSSPP_CONFIG) > "$(APP_EMULATOR_STICK)/PSP/SYSTEM/ppsspp.ini"
+	cp "$(PROJECT)/dist/game/EBOOT.PBP" "$(PROJECT)/dist/game/app.pocket" \
 		"$(APP_EMULATOR_STICK)/PSP/GAME/$(GAME_FOLDER)/"
 	HOME="$(PROJECT)/dist/ppsspp" $(PPSSPP) "$(APP_EMULATOR_STICK)/PSP/GAME/$(GAME_FOLDER)/EBOOT.PBP"
 

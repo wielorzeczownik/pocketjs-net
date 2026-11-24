@@ -97,7 +97,7 @@ The loader tries the last working network first, then the others saved in the PS
 - Interlaced PNG and CMYK JPEG are not decoded. Images are scaled with the nearest pixel, after JPEG's own scaling by up to 8.
 - Requests briefly sit on the Memory Stick as plain files.
 - Text can use only the glyphs baked into the app.
-- No network in PPSSPP, which has no KIRK. For testing, `make app-emulator PROJECT="$PWD"` builds a copy with weak, predictable keys and runs it in PPSSPP. Never use that build on a console or for real secrets.
+- PPSSPP has no KIRK, so in PPSSPP the keys are weak and predictable. Do not send real secrets from the emulator. A console always uses KIRK. `make app-emulator PROJECT="$PWD"` runs the app in PPSSPP.
 
 ## Acknowledgements
 
