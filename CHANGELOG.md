@@ -5,6 +5,35 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0](https://github.com/wielorzeczownik/pocketjs-net/compare/v1.2.0...v1.3.0) - 2026-11-24
+
+### Features
+
+- Detect PPSSPP at runtime instead of building a separate emulator copy (#33) ([02c2df9](https://github.com/wielorzeczownik/pocketjs-net/commit/02c2df9bdf8075ac3c42d73698e4deb3e68564ee))
+
+### Documentation
+
+- Load the logo from a relative path so it shows in a private repo (#38) ([dc5e19b](https://github.com/wielorzeczownik/pocketjs-net/commit/dc5e19b4cbc99a77645e168a4f5f7bc693488539))
+- Drop the pointer to contributing (#36) ([26c9a70](https://github.com/wielorzeczownik/pocketjs-net/commit/26c9a705146334965904658eaaec0577039a614b))
+- Rewrite readme, contributing and security (#35) ([741abf4](https://github.com/wielorzeczownik/pocketjs-net/commit/741abf48b784fbbf3fa2761ab5da508e3836befa))
+
+### Build System
+
+- Drop the baseUrl that the PocketJS tsconfig already sets (#37) ([587c7ce](https://github.com/wielorzeczownik/pocketjs-net/commit/587c7ce4f2bab60a6527a868cde39fbb0acc20ba))
+- Move the C build to CMake (#34) ([8fa8b9b](https://github.com/wielorzeczownik/pocketjs-net/commit/8fa8b9b95b49cd4f3583535bb2803273384699ca))
+
+### CI/CD
+
+- Update taiki-e/install-action action to v2.90.5 (#28) ([09b03de](https://github.com/wielorzeczownik/pocketjs-net/commit/09b03deed996b97910bd249cb274408add2b236c))
+- Update dependency llvm/llvm-project to v23.1.6 (#27) ([2f4fbe9](https://github.com/wielorzeczownik/pocketjs-net/commit/2f4fbe9f475a5d42a4afff905afd488733669e1c))
+- Update dependency astral-sh/uv to v0.13.9 (#26) ([0153415](https://github.com/wielorzeczownik/pocketjs-net/commit/015341587dbba4ca657d0c730698f386a9b8cbd6))
+
+### Dependencies
+
+- Update dependency typescript-eslint to v8.73.0 (#30) ([ca8e283](https://github.com/wielorzeczownik/pocketjs-net/commit/ca8e283e35404af6f7226916675b878fdd66f32d))
+- Update dependency eslint to v10.15.0 (#29) ([fbeae97](https://github.com/wielorzeczownik/pocketjs-net/commit/fbeae97471a7fde37cf846a047fd5cd3fecf9d91))
+- Update dependency vitest to v5.1.1 (#25) ([cf91f04](https://github.com/wielorzeczownik/pocketjs-net/commit/cf91f046d6443ff285d1e6f338398c7ac3470cb3))
+
 ## [1.2.0](https://github.com/wielorzeczownik/pocketjs-net/compare/v1.1.2...v1.2.0) - 2026-11-23
 
 ### Features
