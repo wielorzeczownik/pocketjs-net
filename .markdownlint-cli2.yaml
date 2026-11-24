@@ -1,6 +1,8 @@
 ignores:
   - '**/node_modules/**'
+  - 'build/**'
   - 'deps/**'
   - 'dist/**'
   - '.pocketjs/**'
   - '.venv/**'
+  - 'CHANGELOG.md'

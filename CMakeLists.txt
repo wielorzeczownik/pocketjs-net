@@ -7,6 +7,21 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE NEVER)
 set(STRICT_WARNINGS -Wall -Wextra -Wconversion -Wsign-conversion -Wshadow -Wstrict-prototypes -Werror)
 
+option(LINT "Run clang-tidy on every compiled file" OFF)
+if(LINT)
+  find_program(CLANG_TIDY clang-tidy REQUIRED)
+  set(CMAKE_C_CLANG_TIDY ${CLANG_TIDY} --quiet)
+  if(PSP)
+    execute_process(COMMAND ${CMAKE_C_COMPILER} -print-file-name=include
+      OUTPUT_VARIABLE GCC_INCLUDE OUTPUT_STRIP_TRAILING_WHITESPACE)
+    list(APPEND CMAKE_C_CLANG_TIDY
+      --extra-arg-before=--target=mipsel-unknown-elf --extra-arg=-nostdinc
+      --extra-arg=-DCURL_DISABLE_TYPECHECK
+      --extra-arg=-isystem${PSPDEV}/psp/include --extra-arg=-isystem${PSPDEV}/psp/sdk/include
+      --extra-arg=-isystem${GCC_INCLUDE})
+  endif()
+endif()
+
 find_package(cJSON REQUIRED)
 find_package(unity REQUIRED)
 find_package(WebP REQUIRED)

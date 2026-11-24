@@ -211,7 +211,7 @@ jobs:
         run: npm test
 
       - name: Typecheck
-        run: make typecheck
+        run: npm run typecheck
 
   python:
     name: Python

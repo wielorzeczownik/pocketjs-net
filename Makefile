@@ -22,16 +22,7 @@ PPSSPP_CONFIG := printf '[General]\nFirstRun = False\n[Network]\nEnableWlan = Tr
 
 CLANG_FORMAT := $(if $(LLVM),$(LLVM)/bin/)clang-format
 CLANG_TIDY := $(if $(LLVM),$(LLVM)/bin/)clang-tidy
-C_FILES = $(wildcard \
-	$(ROOT)/core/*.c $(ROOT)/core/*.h $(ROOT)/core/config/*.h \
-	$(ROOT)/loader/*.c $(ROOT)/loader/*.h \
-	$(CONSOLE_TESTS)/*.c $(UNIT_TESTS)/*.c)
-PSP_LINTED = $(wildcard $(ROOT)/core/*.c $(ROOT)/loader/*.c) $(CONSOLE_TESTS)/main.c
-HOST_LINTED = $(ROOT)/core/device_info.c $(ROOT)/core/request.c $(wildcard $(UNIT_TESTS)/*.c)
-PSP_TIDY_ARGUMENTS = --extra-arg-before=--target=mipsel-unknown-elf --extra-arg=-nostdinc \
-	--extra-arg=-DCURL_DISABLE_TYPECHECK \
-	--extra-arg=-isystem$(PSPDEV)/psp/include --extra-arg=-isystem$(PSPDEV)/psp/sdk/include \
-	--extra-arg=-isystem$(shell PATH=$(PATH) psp-gcc -print-file-name=include)
+C_FILES = git -C $(ROOT) ls-files -z '*.c' '*.h' | xargs -0
 
 PROFILE := $(ROOT)/conan/profiles/psp
 CONAN := uv run --project $(ROOT) --locked conan
@@ -42,8 +33,9 @@ DEPENDENCIES := $(ROOT)/deps/psp/conan_toolchain.cmake
 PSP_BUILD := $(ROOT)/build/psp
 HOST_BUILD := $(ROOT)/build/host
 ANALYZE_BUILD := $(ROOT)/build/analyze
+LINT_BUILD := $(ROOT)/build/lint
 CMAKE_PSP := cmake -S $(ROOT) --toolchain $(ROOT)/deps/psp/conan_toolchain.cmake -DCMAKE_BUILD_TYPE=Release
-CMAKE_HOST = cmake -S $(ROOT) -B $(HOST_BUILD) --toolchain $(ROOT)/deps/host/conan_toolchain.cmake \
+CMAKE_HOST = cmake -S $(ROOT) --toolchain $(ROOT)/deps/host/conan_toolchain.cmake \
 	-DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=$(HOST_CC)
 
 define build_psp
@@ -93,40 +85,38 @@ $(DEPENDENCIES): $(ROOT)/conanfile.txt $(ROOT)/conan/host/conanfile.txt $(wildca
 .PHONY: format format-check lint lint-c lint-python lint-js
 
 format:
-	$(CLANG_FORMAT) -i $(C_FILES)
-	cd $(ROOT) && uv run --locked ruff format conan
+	$(C_FILES) $(CLANG_FORMAT) -i
+	cd $(ROOT) && uv run --locked ruff format
 	npm --prefix $(ROOT) run format
 
 format-check:
-	$(CLANG_FORMAT) --dry-run -Werror $(C_FILES)
-	cd $(ROOT) && uv run --locked ruff format --check conan
+	$(C_FILES) $(CLANG_FORMAT) --dry-run -Werror
+	cd $(ROOT) && uv run --locked ruff format --check
 	npm --prefix $(ROOT) run format:check
 
 lint: lint-c lint-python lint-js
 
-lint-c: configure
-	status=0; for source in $(PSP_LINTED); do \
-		$(CLANG_TIDY) --quiet -p $(PSP_BUILD) $(PSP_TIDY_ARGUMENTS) $$source || status=1; \
-	done; exit $$status
-	status=0; for source in $(HOST_LINTED); do \
-		$(CLANG_TIDY) --quiet -p $(HOST_BUILD) $$source || status=1; \
-	done; exit $$status
+lint-c: $(DEPENDENCIES)
+	$(CMAKE_PSP) -B $(LINT_BUILD)/psp -DLINT=ON -DCLANG_TIDY=$(CLANG_TIDY) >/dev/null
+	cmake --build $(LINT_BUILD)/psp --clean-first --parallel
+	$(CMAKE_HOST) -B $(LINT_BUILD)/host -DLINT=ON -DCLANG_TIDY=$(CLANG_TIDY) >/dev/null
+	cmake --build $(LINT_BUILD)/host --clean-first --parallel
 
 lint-python:
-	cd $(ROOT) && uv run --locked ruff check conan
+	cd $(ROOT) && uv run --locked ruff check
 
 lint-js:
 	npm --prefix $(ROOT) run lint
-	cd $(ROOT) && markdownlint-cli2 "**/*.md" "!CHANGELOG.md"
+	cd $(ROOT) && markdownlint-cli2 "**/*.md"
 
 .PHONY: configure test-native test analyze build typecheck typecheck-python check
 
 configure: $(DEPENDENCIES)
 	$(CMAKE_PSP) -B $(PSP_BUILD) >/dev/null
-	$(CMAKE_HOST) >/dev/null
+	$(CMAKE_HOST) -B $(HOST_BUILD) >/dev/null
 
 test-native: $(DEPENDENCIES)
-	$(CMAKE_HOST) >/dev/null
+	$(CMAKE_HOST) -B $(HOST_BUILD) >/dev/null
 	cmake --build $(HOST_BUILD) --parallel >/dev/null
 	ctest --test-dir $(HOST_BUILD) --output-on-failure
 
@@ -141,7 +131,7 @@ build: $(DEPENDENCIES)
 	$(call build_psp,)
 
 typecheck:
-	$(FRAMEWORK)/node_modules/.bin/tsc --noEmit -p $(ROOT)/tsconfig.json
+	npm --prefix $(ROOT) run typecheck
 
 typecheck-python:
 	cd $(ROOT) && for recipe in conan/recipes/*/conanfile.py; do \
