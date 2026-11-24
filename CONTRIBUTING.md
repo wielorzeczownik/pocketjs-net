@@ -19,6 +19,8 @@ The loader relies on behavior of the generic PocketJS runtime that is not an off
 │   ├── unit/          C tests on the host with Unity, ASan and UBSan
 │   ├── sdk/           SDK tests with Vitest
 │   └── console/       tests on a PSP or in PPSSPP: TLS, certificates, redirects, limits
+├── CMakeLists.txt     C build: the loader and console tests for the PSP, unit tests on the host
+├── Makefile           entry point for every task: dependencies, checks, packaging, PPSSPP
 ├── conan/
 │   ├── profiles/psp   Conan profile for the PSP
 │   ├── cmake/         CMake fixes for recipes that assume a hosted platform
@@ -31,7 +33,7 @@ The loader relies on behavior of the generic PocketJS runtime that is not an off
 
 ## Development setup
 
-Install [pspdev](https://github.com/pspdev/pspdev), [Bun](https://bun.sh), Node, [uv](https://docs.astral.sh/uv/), LLVM and [markdownlint-cli2](https://github.com/DavidAnson/markdownlint-cli2) (`brew install llvm uv markdownlint-cli2` on macOS). PPSSPP is optional.
+Install [pspdev](https://github.com/pspdev/pspdev), [Bun](https://bun.sh), Node, [uv](https://docs.astral.sh/uv/), CMake, LLVM and [markdownlint-cli2](https://github.com/DavidAnson/markdownlint-cli2) (`brew install cmake llvm uv markdownlint-cli2` on macOS). PPSSPP is optional.
 
 ```bash
 git clone https://github.com/wielorzeczownik/pocketjs-net.git
@@ -53,6 +55,8 @@ Run `make pocketjs` again after a PocketJS update to keep local builds on the re
 | `PPSSPP`      | `PPSSPPSDL` from `PATH`, else the macOS app | emulator for `make emulator`                     |
 
 To build an app against this checkout instead of the published package, run `make app-setup PROJECT=<app folder>` and `make app-build PROJECT=<app folder>`.
+
+CMake builds in `build/psp` and `build/host`. `make configure` sets up both, and each writes a `compile_commands.json` that editors use to find headers such as `kubridge.h`. Run it again after `make deps`.
 
 ## Running checks locally
 

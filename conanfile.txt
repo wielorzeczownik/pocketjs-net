@@ -20,4 +20,5 @@ giflib/*:utils=False
 libwebp/*:with_simd=False
 
 [generators]
-MakeDeps
+CMakeDeps
+CMakeToolchain
