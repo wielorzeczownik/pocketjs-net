@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/wielorzeczownik/pocketjs-net/main/assets/logo.svg" alt="PocketJS net logo" width="300" />
+  <img src="assets/logo.svg" alt="PocketJS net logo" width="300" />
 </p>
 
 HTTPS and HTTP for [PocketJS](https://github.com/pocket-nexus/pocketjs) apps on the PSP. Requests go straight over Wi-Fi, with no relay server, no PocketJS fork and no `seplugins` plugin. It needs the ARK custom firmware.
