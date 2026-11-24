@@ -1,22 +1,18 @@
-# Security Policy
+# Security
 
-## Supported versions
+Thanks for taking the time to look. Please report vulnerabilities privately through [GitHub Security Advisories](https://github.com/wielorzeczownik/pocketjs-net/security/advisories/new) instead of a public issue, so there's a chance to fix them first. You'll be credited in the release notes unless you'd rather not be. Only the latest release gets fixes.
 
-Only the latest release receives security fixes.
+## In scope
 
-## Reporting a vulnerability
+- the loader and the mailbox it serves requests through
+- TLS and certificate checks
+- KIRK randomness and the PPSSPP detection that decides when it is used
+- image decoding
+- the SDK (`net`, `image`, `wifi`)
 
-**Do not open a public GitHub issue for security vulnerabilities.**
+Problems in PocketJS, ARK, curl, Mbed TLS or the image libraries belong to those projects. If a vulnerable version is pinned here, please still let us know so it can be bumped.
 
-Report vulnerabilities privately via [GitHub Security Advisories](https://github.com/wielorzeczownik/pocketjs-net/security/advisories/new).
+## Using it safely
 
-Include as much detail as possible:
-
-- Description of the vulnerability
-- Which part is affected (loader, TLS and certificates, randomness, mailbox, SDK)
-- Console model, firmware and ARK version
-- Steps to reproduce
-- Potential impact
-- Suggested fix (if any)
-
-You will receive a response within **7 days**. If the issue is confirmed, a fix will be released as soon as possible and you will be credited in the release notes (unless you prefer to remain anonymous).
+- Don't send real secrets from PPSSPP. It has no KIRK, so the keys there are weak and predictable.
+- Requests and responses briefly sit on the Memory Stick as plain files. Anyone with the card can read them.
