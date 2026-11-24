@@ -11,4 +11,5 @@ libjpeg-turbo/*:turbojpeg=False
 giflib/*:utils=False
 
 [generators]
-MakeDeps
+CMakeDeps
+CMakeToolchain

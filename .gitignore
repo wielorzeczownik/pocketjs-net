@@ -1,4 +1,6 @@
 # Build outputs
+/build/
+/CMakeUserPresets.json
 /deps/
 /dist/
 /node_modules/

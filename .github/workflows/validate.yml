@@ -56,6 +56,7 @@ jobs:
               - 'conanfile.txt'
               - 'uv.lock'
               - 'Makefile'
+              - 'CMakeLists.txt'
             js:
               - '.github/workflows/validate.yml'
               - '.github/actions/pocketjs/**'
@@ -165,7 +166,7 @@ jobs:
         run: git ls-files -z '*.c' '*.h' | xargs -0 "$LLVM_PATH/bin/clang-format" --dry-run -Werror
 
       - name: Lint C
-        run: make lint-c LLVM="$LLVM_PATH"
+        run: make lint-c LLVM="$LLVM_PATH" HOST_CC="$LLVM_PATH/bin/clang"
 
       - name: Test
         run: make test-native HOST_CC="$LLVM_PATH/bin/clang"
@@ -210,7 +211,7 @@ jobs:
         run: npm test
 
       - name: Typecheck
-        run: make typecheck
+        run: npm run typecheck
 
   python:
     name: Python
