@@ -34,8 +34,6 @@ pocket pack --target psp dist/app.pocket --output dist/game.zip \
 
 Use the `pocket` CLI from the PocketJS release named in the package's peer dependency. Copy the game folder from `dist/game.zip` to `PSP/GAME/<folder>` on the card. The folder name is also the app's data directory, so keep it the same between updates.
 
-To build from source, see [CONTRIBUTING.md](CONTRIBUTING.md).
-
 ## Requests
 
 ```ts
