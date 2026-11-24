@@ -2,7 +2,7 @@
 #define HARDWARE_RANDOM_H
 #include <stddef.h>
 
-extern const char hardware_random_source[];
+const char *hardware_random_source(void);
 
 int hardware_random_read(void *context, unsigned char *out, size_t length);
 

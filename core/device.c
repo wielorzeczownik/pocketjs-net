@@ -1,26 +1,31 @@
 #include "device.h"
 
 #include <kubridge.h>
+#include <pspiofilemgr.h>
 #include <systemctrl.h>
 
-#ifdef EMULATOR_WEAK_RANDOM
+#define EMULATOR_DEVCTL_IS_EMULATOR 3
+
+int device_is_emulator(void) {
+  static int known;
+  static int emulator;
+  if (!known) {
+    int answer = 0;
+    emulator =
+      sceIoDevctl("kemulator:", EMULATOR_DEVCTL_IS_EMULATOR, NULL, 0, &answer, sizeof answer) ==
+        0 &&
+      answer == 1;
+    known = 1;
+  }
+  return emulator;
+}
+
 int device_model(void) {
-  return -1;
+  return device_is_emulator() ? -1 : kuKernelGetModel();
 }
 unsigned device_custom_firmware_version(void) {
-  return 0;
+  return device_is_emulator() ? 0 : (unsigned)sctrlHENGetVersion();
 }
 unsigned device_custom_firmware_minor(void) {
-  return 0;
+  return device_is_emulator() ? 0 : (unsigned)sctrlHENGetMinorVersion();
 }
-#else
-int device_model(void) {
-  return kuKernelGetModel();
-}
-unsigned device_custom_firmware_version(void) {
-  return (unsigned)sctrlHENGetVersion();
-}
-unsigned device_custom_firmware_minor(void) {
-  return (unsigned)sctrlHENGetMinorVersion();
-}
-#endif

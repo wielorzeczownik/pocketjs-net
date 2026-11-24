@@ -1,27 +1,26 @@
 #include "hardware_random.h"
 
-#include <string.h>
+#include "device.h"
 
-#ifdef EMULATOR_WEAK_RANDOM
-#include <unistd.h>
-const char hardware_random_source[] = "EMULATOR-ONLY libc getentropy, NOT SECURE";
-int hardware_random_read(void *context, unsigned char *out, size_t length) {
-  (void)context;
-  return getentropy(out, length);
-}
-#else
 #include <kubridge.h>
 #include <pspcrypt.h>
 #include <pspkernel.h>
+#include <string.h>
 #include <systemctrl.h>
+#include <unistd.h>
 
 #define NID_BUFFER_COPY_WITH_RANGE 0x4C537C72
 #define KIRK_PRNG_BYTES 20
 
-const char hardware_random_source[] = "KIRK PRNG";
+const char *hardware_random_source(void) {
+  return device_is_emulator() ? "EMULATOR-ONLY libc getentropy, NOT SECURE" : "KIRK PRNG";
+}
 
 int hardware_random_read(void *context, unsigned char *out, size_t length) {
   (void)context;
+  if (device_is_emulator()) {
+    return getentropy(out, length);
+  }
   // A whole cache line, so invalidating it cannot destroy neighbouring data.
   static unsigned char block[64] __attribute__((aligned(64)));
   static unsigned char previous[KIRK_PRNG_BYTES];
@@ -64,7 +63,6 @@ int hardware_random_read(void *context, unsigned char *out, size_t length) {
   }
   return 0;
 }
-#endif
 
 int mbedtls_hardware_poll(void *data, unsigned char *output, size_t length, size_t *olen) {
   (void)data;
