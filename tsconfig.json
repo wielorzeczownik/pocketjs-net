@@ -1,7 +1,6 @@
 {
   "extends": "./node_modules/@pocketjs/framework/tsconfig.json",
   "compilerOptions": {
-    "baseUrl": "./node_modules/@pocketjs/framework",
     "typeRoots": ["./node_modules/@pocketjs/framework/node_modules/@types"]
   },
   "include": [
