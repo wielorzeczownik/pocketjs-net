@@ -7,7 +7,7 @@ runs:
       shell: bash
       env:
         # renovate: datasource=github-releases depName=pocket-nexus/pocketjs
-        POCKETJS_VERSION: v0.16.0
+        POCKETJS_VERSION: v0.17.0
       run: |
         set -euo pipefail
         git init -q .pocketjs

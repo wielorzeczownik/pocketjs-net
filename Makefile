@@ -151,8 +151,8 @@ runtime: $(DEPENDENCIES)
 
 package: runtime
 	test -n "$(APP)" && test -n "$(OUT)" || { \
-		echo "usage: make package APP=<app.pocket> OUT=<folder> [TITLE=<title>]" >&2; exit 2; }
-	bun $(FRAMEWORK)/tools/pocket.ts pack --target psp "$(APP)" --runtime $(RUNTIME_DIR) \
+		echo "usage: make package APP=<app.pkb> OUT=<folder> [TITLE=<title>]" >&2; exit 2; }
+	bun $(FRAMEWORK)/tools/pocket.ts pack --target psp --bundle "$(APP)" --runtime $(RUNTIME_DIR) \
 		--output "$(OUT).zip" $(if $(TITLE),--title "$(TITLE)")
 	mkdir -p "$(OUT)"
 	unzip -o -j -q "$(OUT).zip" 'PSP/GAME/*/*' -d "$(OUT)"
@@ -191,17 +191,17 @@ app-build:
 	test -n "$(PROJECT)" || { \
 		echo "usage: make app-build PROJECT=<app folder> [TITLE=<title>]" >&2; exit 2; }
 	mkdir -p "$(PROJECT)/dist"
-	cd $(FRAMEWORK) && bun tools/pocket.ts compile --manifest "$(PROJECT)/pocket.app.json" \
+	cd $(FRAMEWORK) && bun tools/pocket.ts compile --config "$(PROJECT)/pocket.host.config.ts" \
 		--project-root "$(PROJECT)" --target psp-runtime --outdir "$(PROJECT)/dist" \
-		--plan-dir "$(PROJECT)/.pocket" --output "$(PROJECT)/dist/app.pocket"
-	$(MAKE) -C $(ROOT) package APP="$(PROJECT)/dist/app.pocket" OUT="$(PROJECT)/dist/game" \
+		--plan-dir "$(PROJECT)/.pocket" --output "$(PROJECT)/dist/app.pkb"
+	$(MAKE) -C $(ROOT) package APP="$(PROJECT)/dist/app.pkb" OUT="$(PROJECT)/dist/game" \
 		TITLE="$(TITLE)"
 
 app-emulator:
 	$(MAKE) -C $(ROOT) app-build PROJECT="$(PROJECT)" TITLE="$(TITLE)"
 	mkdir -p "$(APP_EMULATOR_STICK)/PSP/SYSTEM" "$(APP_EMULATOR_STICK)/PSP/GAME/$(GAME_FOLDER)"
 	test -f "$(APP_EMULATOR_STICK)/PSP/SYSTEM/ppsspp.ini" || $(PPSSPP_CONFIG) > "$(APP_EMULATOR_STICK)/PSP/SYSTEM/ppsspp.ini"
-	cp "$(PROJECT)/dist/game/EBOOT.PBP" "$(PROJECT)/dist/game/app.pocket" \
+	cp "$(PROJECT)/dist/game/EBOOT.PBP" "$(PROJECT)/dist/game/app.pkb" \
 		"$(APP_EMULATOR_STICK)/PSP/GAME/$(GAME_FOLDER)/"
 	HOME="$(PROJECT)/dist/ppsspp" $(PPSSPP) "$(APP_EMULATOR_STICK)/PSP/GAME/$(GAME_FOLDER)/EBOOT.PBP"
 
