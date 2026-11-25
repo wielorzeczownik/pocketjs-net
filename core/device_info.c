@@ -2,7 +2,7 @@
 
 #include <stdio.h>
 
-#define PRODUCT "PocketJS-net/1.3"
+#define PRODUCT "PocketJS-net/2.0"
 #define FIRMWARE_MAJOR_SHIFT 24U
 #define FIRMWARE_MINOR_SHIFT 16U
 #define FIRMWARE_REVISION_SHIFT 8U

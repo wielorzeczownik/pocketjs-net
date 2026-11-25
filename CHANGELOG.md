@@ -5,6 +5,16 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0](https://github.com/wielorzeczownik/pocketjs-net/compare/v1.3.0...v2.0.0) - 2026-11-25
+
+### Breaking Changes
+
+- Build apps as .pkb bundles on PocketJS 0.17 (#39) ([260810b](https://github.com/wielorzeczownik/pocketjs-net/commit/260810b37f7d4615d05aee279e8c4ed3175cbbbb))
+
+### Dependencies
+
+- Lock file maintenance (#31) ([cc6f088](https://github.com/wielorzeczownik/pocketjs-net/commit/cc6f0888448bfd31351f3dd2c3a65738838e9175))
+
 ## [1.3.0](https://github.com/wielorzeczownik/pocketjs-net/compare/v1.2.0...v1.3.0) - 2026-11-24
 
 ### Features
