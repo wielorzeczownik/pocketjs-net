@@ -27,8 +27,8 @@ Then pack the app with this package's runtime instead of the default one:
 
 ```bash
 bun add @wielorzeczownik/pocketjs-net
-pocket compile --manifest pocket.app.json --target psp-runtime --output dist/app.pocket
-pocket pack --target psp dist/app.pocket --output dist/game.zip \
+pocket compile --target psp-runtime --output dist/app.pkb
+pocket pack --target psp --bundle dist/app.pkb --output dist/game.zip \
   --runtime node_modules/@wielorzeczownik/pocketjs-net/runtime/psp
 ```
 
