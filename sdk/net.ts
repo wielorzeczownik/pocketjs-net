@@ -304,8 +304,7 @@ Queues a request for the loader and resolves with its raw answer. Prefer `fetch`
 */
 export function send(
   url: string,
-  options: FetchOptions = {},
-  image?: WireImageRequest
+  options: FetchOptions & { image?: WireImageRequest } = {}
 ): Promise<Delivery> {
   return new Promise((resolve, reject) => {
     if (!isNetworkAvailable()) {
@@ -329,7 +328,7 @@ export function send(
       userAgentProduct: options.userAgentProduct,
       timeoutMs: options.timeoutMs ?? 0,
       maxBytes: options.maxBytes ?? 0,
-      image,
+      image: options.image,
     };
     // Renamed once complete, so the loader never reads half a file.
     write(`${NETWORK_DIRECTORY}${id}.part`, JSON.stringify(request));

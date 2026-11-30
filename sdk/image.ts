@@ -128,16 +128,13 @@ async function decode(
   options: ImageOptions,
   request: WireImageRequest
 ): Promise<string> {
-  const delivery = await send(
-    url,
-    {
-      headers: { Accept: ACCEPTED_TYPES, ...options.headers },
-      userAgentProduct: options.userAgentProduct,
-      timeoutMs: options.timeoutMs,
-      maxBytes: options.maxBytes,
-    },
-    request
-  );
+  const delivery = await send(url, {
+    headers: { Accept: ACCEPTED_TYPES, ...options.headers },
+    userAgentProduct: options.userAgentProduct,
+    timeoutMs: options.timeoutMs,
+    maxBytes: options.maxBytes,
+    image: request,
+  });
   const path = outputPath(delivery.id, 'img');
   if (delivery.status < 200 || delivery.status >= 300) {
     rmSync(outputPath(delivery.id, 'body'), { force: true });
