@@ -1,13 +1,11 @@
+<p align="center"><img src="assets/logo.svg" alt="PocketJS net logo" height="200"/></p>
+
 <h1 align="center">PocketJS net</h1>
 
 <p align="center">
   <a href="https://github.com/wielorzeczownik/pocketjs-net/actions/workflows/release.yml"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/actions/workflow/status/wielorzeczownik/pocketjs-net/release.yml?branch=main&style=flat-square&labelColor=2d333b&color=3fb950"/><source media="(prefers-color-scheme: light)" srcset="https://img.shields.io/github/actions/workflow/status/wielorzeczownik/pocketjs-net/release.yml?branch=main&style=flat-square&color=2ea043"/><img src="https://img.shields.io/github/actions/workflow/status/wielorzeczownik/pocketjs-net/release.yml?branch=main&style=flat-square&labelColor=2d333b&color=3fb950" alt="Release"/></picture></a> <a href="https://github.com/wielorzeczownik/pocketjs-net/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/v/release/wielorzeczownik/pocketjs-net?style=flat-square&labelColor=2d333b&color=3fb950"/><source media="(prefers-color-scheme: light)" srcset="https://img.shields.io/github/v/release/wielorzeczownik/pocketjs-net?style=flat-square&color=2ea043"/><img src="https://img.shields.io/github/v/release/wielorzeczownik/pocketjs-net?style=flat-square&labelColor=2d333b&color=3fb950" alt="Latest Release"/></picture></a> <a href="https://github.com/wielorzeczownik/pocketjs-net/blob/main/LICENSE"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/badge/License-MIT-3fb950?style=flat-square&labelColor=2d333b"/><source media="(prefers-color-scheme: light)" srcset="https://img.shields.io/badge/License-MIT-2ea043?style=flat-square"/><img src="https://img.shields.io/badge/License-MIT-3fb950?style=flat-square&labelColor=2d333b" alt="License: MIT"/></picture></a>
   <br/>
   <img src="https://img.shields.io/badge/C-A8B9CC?style=flat-square&logo=c&logoColor=white" alt="C"/> <img src="https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript"/> <img src="https://img.shields.io/badge/PSP-003791?style=flat-square&logo=playstation&logoColor=white" alt="PSP"/>
-</p>
-
-<p align="center">
-  <img src="assets/logo.svg" alt="PocketJS net logo" width="300" />
 </p>
 
 HTTPS and HTTP for [PocketJS](https://github.com/pocket-nexus/pocketjs) apps on the PSP. Requests go straight over Wi-Fi, with no relay server, no PocketJS fork and no `seplugins` plugin. It needs the ARK custom firmware.
