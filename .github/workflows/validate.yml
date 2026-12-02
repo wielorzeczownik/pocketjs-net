@@ -23,7 +23,7 @@ env:
 jobs:
   checks:
     name: Checks
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
       contents: read
@@ -145,7 +145,7 @@ jobs:
     name: C
     needs: checks
     if: ${{ !cancelled() && needs.checks.outputs.c == 'true' }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 45
     steps:
       - name: Checkout
@@ -181,7 +181,7 @@ jobs:
     name: JS
     needs: checks
     if: ${{ !cancelled() && needs.checks.outputs.js == 'true' }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     steps:
       - name: Checkout
@@ -217,7 +217,7 @@ jobs:
     name: Python
     needs: checks
     if: ${{ !cancelled() && needs.checks.outputs.python == 'true' }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
       - name: Checkout
