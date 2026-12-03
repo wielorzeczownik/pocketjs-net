@@ -219,8 +219,10 @@ jobs:
     if: ${{ needs.prepare-release.outputs.released == 'true' && needs.prepare-release.outputs.prerelease != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    environment: release
     permissions:
       contents: read
+      id-token: write
       packages: write
     steps:
       - name: Checkout
@@ -239,6 +241,15 @@ jobs:
         run: |
           mkdir -p runtime
           tar -xzf dist/pocketjs-net-runtime-psp.tar.gz -C runtime psp
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          registry-url: https://registry.npmjs.org
+
+      - name: Publish to npm
+        run: npm publish --provenance --access public
 
       - name: Configure npm for GitHub Packages
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
