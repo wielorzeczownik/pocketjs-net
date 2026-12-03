@@ -14,14 +14,7 @@ The game's `EBOOT.PBP` is a small loader. It connects to Wi-Fi, sets up TLS with
 
 ## Installation
 
-The package is on GitHub Packages, which wants a token with `read:packages` even for public packages (`gh auth refresh -s read:packages`). Add this to the app's `.npmrc`:
-
-```text
-@wielorzeczownik:registry=https://npm.pkg.github.com
-//npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}
-```
-
-Then pack the app with this package's runtime instead of the default one:
+Install the package, then pack the app with its runtime instead of the default one:
 
 ```bash
 bun add @wielorzeczownik/pocketjs-net
