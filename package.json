@@ -34,7 +34,7 @@
     "typecheck": "node_modules/@pocketjs/framework/node_modules/.bin/tsc --noEmit"
   },
   "devDependencies": {
-    "eslint": "10.15.0",
+    "eslint": "10.16.0",
     "eslint-config-prettier": "10.1.9",
     "eslint-plugin-simple-import-sort": "14.0.0",
     "eslint-plugin-sonarjs": "4.2.3",
