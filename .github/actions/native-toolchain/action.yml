@@ -19,7 +19,7 @@ runs:
       shell: bash
       env:
         # renovate: datasource=github-releases depName=pspdev/pspdev versioning=regex:^v(?<major>\d{8})$
-        PSPDEV_VERSION: v20261101
+        PSPDEV_VERSION: v20261203
       run: |
         set -euo pipefail
         archive="$RUNNER_TEMP/pspdev.tar.gz"
