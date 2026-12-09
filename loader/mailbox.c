@@ -1,5 +1,6 @@
 #include "mailbox.h"
 
+#include "files.h"
 #include "https.h"
 #include "image.h"
 #include "log.h"
@@ -19,18 +20,20 @@
 #define FAST_FOR_MICROSECONDS 5000000ULL
 #define MEDIUM_FOR_MICROSECONDS 60000000ULL
 #define STATUS_EVERY_MICROSECONDS 5000000ULL
-#define MAX_PATH 256
 #define MAX_ID_DIGITS 9
 #define REQUEST_SUFFIX ".req"
-#define SUFFIX_LEN 4
+#define SUFFIX_LEN (sizeof REQUEST_SUFFIX - 1)
 #define PROTOCOL_VERSION "1"
-#define DEFAULT_FILE_MODE 0777
 #define DIRECTORY_PATH_BYTES 160
 #define WIFI_ERROR_BYTES 64
 #define WIFI_STATUS_JSON_BYTES 2048
 #define SLOT_OVERFLOW_GUARD 1000
 #define FILE_MISSING (-1)
 #define FILE_UNUSABLE (-2)
+#define STATE_BYTES 16
+#define SLOT_TEXT_BYTES 8
+#define DECIMAL_BASE 10
+#define MICROSECONDS_PER_MILLISECOND 1000
 
 static char network_directory[DIRECTORY_PATH_BYTES];
 static char mailbox_directory[DIRECTORY_PATH_BYTES];
@@ -56,7 +59,7 @@ static long request_id(const char *name) {
     if (name[index] < '0' || name[index] > '9') {
       return -1;
     }
-    id = (id * 10) + (name[index] - '0');
+    id = (id * DECIMAL_BASE) + (name[index] - '0');
   }
   return id;
 }
@@ -217,7 +220,7 @@ static void write_result(long id, const https_response *response, const image_re
 }
 
 static void publish_wifi_status(void) {
-  static char last_state[16];
+  static char last_state[STATE_BYTES];
   static int last_strength;
   wifi_status status;
   wifi_get_status(&status);
@@ -253,19 +256,20 @@ static void publish_wifi_status(void) {
   if (!text) {
     return;
   }
-  if (strlen(text) < sizeof last_status_json && strcmp(text, last_status_json) != 0) {
+  // A status longer than the copy never matches it, so it is still written, only every time.
+  if (strcmp(text, last_status_json) != 0) {
     snprintf(last_status_json, sizeof last_status_json, "%s", text);
     char temporary[MAX_PATH];
     char final_path[MAX_PATH];
-    if (path_of(temporary, "wifi.tmp") == 0 && path_of(final_path, "wifi") == 0) {
-      publish(final_path, temporary, text, strlen(text));
-    }
+    path_of(temporary, "wifi.tmp");
+    path_of(final_path, "wifi");
+    publish(final_path, temporary, text, strlen(text));
   }
   cJSON_free(text);
 }
 
 static int read_slot(const char *path) {
-  char text[8];
+  char text[SLOT_TEXT_BYTES];
   SceUID file = sceIoOpen(path, PSP_O_RDONLY, 0);
   if (file < 0) {
     return -1;
@@ -281,7 +285,7 @@ static int read_slot(const char *path) {
     if (*cursor < '0' || *cursor > '9' || slot > SLOT_OVERFLOW_GUARD) {
       return 0;
     }
-    slot = (slot * 10) + (*cursor - '0');
+    slot = (slot * DECIMAL_BASE) + (*cursor - '0');
   }
   return slot;
 }
@@ -295,7 +299,7 @@ static void remember_slot(int slot) {
   if (file < 0) {
     return;
   }
-  char text[8];
+  char text[SLOT_TEXT_BYTES];
   int length = snprintf(text, sizeof text, "%d", slot);
   sceIoWrite(file, text, (SceSize)length);
   sceIoClose(file);
@@ -304,7 +308,13 @@ static void remember_slot(int slot) {
 
 static int join_network(void) {
   publish_wifi_status();
+  u64 started = (u64)sceKernelGetSystemTimeWide();
   int result = wifi_ensure();
+  log_line(
+    "join: %s in %ums\n",
+    result ? "failed" : "ok",
+    (unsigned)(((u64)sceKernelGetSystemTimeWide() - started) / MICROSECONDS_PER_MILLISECOND)
+  );
   snprintf(wifi_error, sizeof wifi_error, "%s", result ? "connection failed" : "");
   if (!result) {
     wifi_status status;
@@ -337,7 +347,7 @@ static void apply_connect_request(int network_ok) {
 }
 
 static int is_success(int status) {
-  return status >= 200 && status < 300;
+  return status >= HTTP_FIRST_SUCCESS_STATUS && status < HTTP_FIRST_REDIRECT_STATUS;
 }
 
 static void convert_image(long id, const parsed_request *parsed, image_result *image) {
@@ -360,7 +370,7 @@ static void convert_image(long id, const parsed_request *parsed, image_result *i
     image->size.height,
     image->size.texture_width,
     image->size.texture_height,
-    (unsigned)(((u64)sceKernelGetSystemTimeWide() - started) / 1000)
+    (unsigned)(((u64)sceKernelGetSystemTimeWide() - started) / MICROSECONDS_PER_MILLISECOND)
   );
 }
 
@@ -456,6 +466,11 @@ void mailbox_run(int network_ok) {
     wifi_prefer(remembered_slot);
   }
   publish_wifi_status();
+  // Joining takes seconds, so it starts while the app boots instead of holding up its first
+  // request.
+  if (network_ok && saved_count > 0) {
+    join_network();
+  }
   u64 last_activity = (u64)sceKernelGetSystemTimeWide();
   u64 last_status = last_activity;
   for (;;) {

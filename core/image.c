@@ -38,7 +38,8 @@ typedef struct {
   image_size size;
   unsigned bytes_per_pixel;
   unsigned rows_written;
-  unsigned char *row;
+  unsigned char *texture;
+  unsigned char *row_rgba;
 } writer;
 
 static unsigned power_of_two_at_least(unsigned value) {
@@ -97,34 +98,39 @@ writer_begin(writer *output, unsigned width, unsigned height, int has_alpha, uns
   fit(width, height, max_side, &output->size.width, &output->size.height);
   output->size.texture_width = power_of_two_at_least(output->size.width);
   output->size.texture_height = power_of_two_at_least(output->size.height);
-  output->row = calloc(1, row_bytes(output));
-  if (!output->row) {
+  // Every small write or seek on the Memory Stick costs milliseconds, so the texture is built in
+  // memory and written once. The source row being decoded sits right after it.
+  size_t texture_bytes = (size_t)output->size.texture_height * row_bytes(output);
+  output->texture = calloc(1, texture_bytes + ((size_t)width * RGBA_BYTES));
+  if (!output->texture) {
     return IMAGE_NO_MEMORY;
   }
+  output->row_rgba = output->texture + texture_bytes;
+  return IMAGE_OK;
+}
+
+static image_error writer_finish(const writer *output) {
   unsigned char header[IMAGE_HEADER_BYTES] = {0};
   store_little_endian_16(header + HEADER_WIDTH_OFFSET, output->size.texture_width);
   store_little_endian_16(header + HEADER_HEIGHT_OFFSET, output->size.texture_height);
-  header[HEADER_PIXELS_OFFSET] = (unsigned char)pixels;
-  if (fwrite(header, sizeof header, 1, output->target) != 1) {
-    return IMAGE_STORAGE;
-  }
-  // Rows can arrive out of order (interlaced GIF), so the whole texture exists before any of them.
-  for (unsigned index = 0; index < output->size.texture_height; index++) {
-    if (fwrite(output->row, row_bytes(output), 1, output->target) != 1) {
-      return IMAGE_STORAGE;
-    }
-  }
+  header[HEADER_PIXELS_OFFSET] = (unsigned char)output->pixels;
   unsigned char trailer[IMAGE_TRAILER_BYTES];
   store_little_endian_16(trailer, output->size.width);
   store_little_endian_16(trailer + TRAILER_HEIGHT_OFFSET, output->size.height);
-  if (fwrite(trailer, sizeof trailer, 1, output->target) != 1) {
+  size_t texture_bytes = (size_t)output->size.texture_height * row_bytes(output);
+  if (
+    fwrite(header, sizeof header, 1, output->target) != 1 ||
+    fwrite(output->texture, texture_bytes, 1, output->target) != 1 ||
+    fwrite(trailer, sizeof trailer, 1, output->target) != 1
+  ) {
     return IMAGE_STORAGE;
   }
   return IMAGE_OK;
 }
 
-static void store_pixel(const writer *output, unsigned column, const unsigned char *rgba) {
-  unsigned char *pixel = output->row + ((size_t)column * output->bytes_per_pixel);
+static void
+store_pixel(const writer *output, unsigned char *row, unsigned column, const unsigned char *rgba) {
+  unsigned char *pixel = row + ((size_t)column * output->bytes_per_pixel);
   if (output->pixels == IMAGE_PIXELS_8888) {
     memcpy(pixel, rgba, RGBA_BYTES);
     return;
@@ -138,29 +144,24 @@ static void store_pixel(const writer *output, unsigned column, const unsigned ch
   store_little_endian_16(pixel, value);
 }
 
-static image_error writer_put_row(writer *output, unsigned source_row, const unsigned char *rgba) {
-  int is_built = 0;
+static void writer_put_row(writer *output, unsigned source_row, const unsigned char *rgba) {
+  const unsigned char *built = NULL;
   for (unsigned target_row = 0; target_row < output->size.height; target_row++) {
     if (nearest(target_row, output->size.height, output->source_height) != source_row) {
       continue;
     }
-    if (!is_built) {
+    unsigned char *row = output->texture + ((size_t)target_row * row_bytes(output));
+    if (built) {
+      memcpy(row, built, row_bytes(output));
+    } else {
       for (unsigned column = 0; column < output->size.width; column++) {
         unsigned source_column = nearest(column, output->size.width, output->source_width);
-        store_pixel(output, column, rgba + ((size_t)source_column * RGBA_BYTES));
+        store_pixel(output, row, column, rgba + ((size_t)source_column * RGBA_BYTES));
       }
-      is_built = 1;
-    }
-    long offset = (long)(IMAGE_HEADER_BYTES + (target_row * row_bytes(output)));
-    if (
-      fseek(output->target, offset, SEEK_SET) ||
-      fwrite(output->row, row_bytes(output), 1, output->target) != 1
-    ) {
-      return IMAGE_STORAGE;
+      built = row;
     }
     output->rows_written++;
   }
-  return IMAGE_OK;
 }
 
 struct jpeg_failure {
@@ -180,14 +181,12 @@ static void jpeg_quiet(j_common_ptr information, int level) {
 static image_error decode_jpeg(FILE *source, writer *output, unsigned max_side) {
   struct jpeg_decompress_struct information;
   struct jpeg_failure failure;
-  unsigned char *volatile rgba = NULL;
   volatile image_error result = IMAGE_OK;
   information.err = jpeg_std_error(&failure.manager);
   failure.manager.error_exit = jpeg_fail;
   failure.manager.emit_message = jpeg_quiet;
   if (setjmp(failure.jump)) {
     jpeg_destroy_decompress(&information);
-    free(rgba);
     return result == IMAGE_OK ? IMAGE_INVALID : result;
   }
   jpeg_create_decompress(&information);
@@ -210,21 +209,16 @@ static image_error decode_jpeg(FILE *source, writer *output, unsigned max_side) 
   information.out_color_space = JCS_EXT_RGBA;
   jpeg_start_decompress(&information);
   result = writer_begin(output, information.output_width, information.output_height, 0, max_side);
-  rgba = result == IMAGE_OK ? malloc((size_t)information.output_width * RGBA_BYTES) : NULL;
-  if (result == IMAGE_OK && !rgba) {
-    result = IMAGE_NO_MEMORY;
-  }
   while (result == IMAGE_OK && information.output_scanline < information.output_height) {
     unsigned row = information.output_scanline;
-    JSAMPROW rows[1] = {rgba};
+    JSAMPROW rows[1] = {output->row_rgba};
     jpeg_read_scanlines(&information, rows, 1);
-    result = writer_put_row(output, row, rgba);
+    writer_put_row(output, row, output->row_rgba);
   }
   if (result == IMAGE_OK) {
     jpeg_finish_decompress(&information);
   }
   jpeg_destroy_decompress(&information);
-  free(rgba);
   return result;
 }
 
@@ -241,7 +235,6 @@ static void png_quiet(png_structp png, png_const_charp message) {
 static image_error decode_png(FILE *source, writer *output, unsigned max_side) {
   png_structp png = png_create_read_struct(PNG_LIBPNG_VER_STRING, NULL, png_fail, png_quiet);
   png_infop information = png ? png_create_info_struct(png) : NULL;
-  unsigned char *volatile rgba = NULL;
   volatile image_error result = IMAGE_OK;
   if (!information) {
     png_destroy_read_struct(&png, NULL, NULL);
@@ -249,7 +242,6 @@ static image_error decode_png(FILE *source, writer *output, unsigned max_side) {
   }
   if (setjmp(png_jmpbuf(png))) {
     png_destroy_read_struct(&png, &information, NULL);
-    free(rgba);
     return result == IMAGE_OK ? IMAGE_INVALID : result;
   }
   png_set_user_limits(png, IMAGE_MAX_SOURCE_SIDE, IMAGE_MAX_SOURCE_SIDE);
@@ -276,16 +268,11 @@ static image_error decode_png(FILE *source, writer *output, unsigned max_side) {
     return IMAGE_UNSUPPORTED;
   }
   result = writer_begin(output, width, height, has_alpha, max_side);
-  rgba = result == IMAGE_OK ? malloc((size_t)width * RGBA_BYTES) : NULL;
-  if (result == IMAGE_OK && !rgba) {
-    result = IMAGE_NO_MEMORY;
-  }
   for (unsigned row = 0; result == IMAGE_OK && row < height; row++) {
-    png_read_row(png, rgba, NULL);
-    result = writer_put_row(output, row, rgba);
+    png_read_row(png, output->row_rgba, NULL);
+    writer_put_row(output, row, output->row_rgba);
   }
   png_destroy_read_struct(&png, &information, NULL);
-  free(rgba);
   return result;
 }
 
@@ -356,13 +343,14 @@ gif_first_frame(GifFileType *gif, int transparent, writer *output, unsigned max_
   image_error result =
     writer_begin(output, width, height, transparent != NO_TRANSPARENT_COLOR, max_side);
   GifPixelType *indices = result == IMAGE_OK ? malloc(width) : NULL;
-  unsigned char *rgba = indices ? malloc((size_t)width * RGBA_BYTES) : NULL;
-  if (result == IMAGE_OK && !rgba) {
+  if (result == IMAGE_OK && !indices) {
     result = IMAGE_NO_MEMORY;
   }
   const gif_pass *passes = gif->Image.Interlace ? INTERLACED_PASSES : SEQUENTIAL_PASSES;
   size_t pass_count = gif->Image.Interlace ? sizeof INTERLACED_PASSES / sizeof INTERLACED_PASSES[0]
                                            : sizeof SEQUENTIAL_PASSES / sizeof SEQUENTIAL_PASSES[0];
+  // image_convert frees the writer's texture, which the analyzer loses track of in this loop.
+  // NOLINTBEGIN(clang-analyzer-unix.Malloc)
   for (size_t pass = 0; result == IMAGE_OK && pass < pass_count; pass++) {
     const gif_pass *current = &passes[pass];
     for (unsigned row = current->first_row; result == IMAGE_OK && row < height;
@@ -371,12 +359,12 @@ gif_first_frame(GifFileType *gif, int transparent, writer *output, unsigned max_
         result = IMAGE_INVALID;
         break;
       }
-      expand_palette(palette, transparent, indices, width, rgba);
-      result = writer_put_row(output, row, rgba);
+      expand_palette(palette, transparent, indices, width, output->row_rgba);
+      writer_put_row(output, row, output->row_rgba);
     }
   }
+  // NOLINTEND(clang-analyzer-unix.Malloc)
   free(indices);
-  free(rgba);
   return result;
 }
 
@@ -447,7 +435,7 @@ decode_webp_frame(const uint8_t *bytes, size_t length, writer *output, unsigned 
   const WebPRGBABuffer *pixels = &config.output.u.RGBA;
   image_error result = writer_begin(output, width, height, config.input.has_alpha, max_side);
   for (unsigned row = 0; result == IMAGE_OK && row < height; row++) {
-    result = writer_put_row(output, row, pixels->rgba + ((size_t)row * (size_t)pixels->stride));
+    writer_put_row(output, row, pixels->rgba + ((size_t)row * (size_t)pixels->stride));
   }
   WebPFreeDecBuffer(&config.output);
   return result;
@@ -540,11 +528,14 @@ image_error image_convert(
   if (result == IMAGE_OK && output.rows_written < output.size.height) {
     result = IMAGE_INVALID;
   }
+  if (result == IMAGE_OK) {
+    result = writer_finish(&output);
+  }
   if (output.target && fclose(output.target) && result == IMAGE_OK) {
     result = IMAGE_STORAGE;
   }
   fclose(source);
-  free(output.row);
+  free(output.texture);
   if (result == IMAGE_OK) {
     *size = output.size;
   } else {

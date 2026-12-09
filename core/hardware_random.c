@@ -11,6 +11,7 @@
 
 #define NID_BUFFER_COPY_WITH_RANGE 0x4C537C72
 #define KIRK_PRNG_BYTES 20
+#define CACHE_LINE_BYTES 64
 
 const char *hardware_random_source(void) {
   return device_is_emulator() ? "EMULATOR-ONLY libc getentropy, NOT SECURE" : "KIRK PRNG";
@@ -22,7 +23,7 @@ int hardware_random_read(void *context, unsigned char *out, size_t length) {
     return getentropy(out, length);
   }
   // A whole cache line, so invalidating it cannot destroy neighbouring data.
-  static unsigned char block[64] __attribute__((aligned(64)));
+  static unsigned char block[CACHE_LINE_BYTES] __attribute__((aligned(CACHE_LINE_BYTES)));
   static unsigned char previous[KIRK_PRNG_BYTES];
   static u32 kirk;
 

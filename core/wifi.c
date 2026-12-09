@@ -11,7 +11,6 @@
 #include <pspwlan.h>
 #include <string.h>
 
-#define MAX_PROFILE 10
 #define CONNECT_POLLS 400
 #define POLL_MICROSECONDS 50000
 #define THREE_BARS_MIN_STRENGTH 66
@@ -86,7 +85,7 @@ static void copy_text(char *out, size_t size, const char *text) {
 
 int wifi_list_saved(wifi_saved *out, int max) {
   int count = 0;
-  for (int slot = 1; slot <= MAX_PROFILE && count < max; slot++) {
+  for (int slot = 1; slot <= WIFI_MAX_SAVED && count < max; slot++) {
     if (sceUtilityCheckNetParam(slot)) {
       continue;
     }
@@ -105,7 +104,7 @@ int wifi_list_saved(wifi_saved *out, int max) {
 }
 
 int wifi_select(int slot) {
-  if (slot < 1 || slot > MAX_PROFILE || sceUtilityCheckNetParam(slot)) {
+  if (slot < 1 || slot > WIFI_MAX_SAVED || sceUtilityCheckNetParam(slot)) {
     return -1;
   }
   int state = 0;
@@ -119,7 +118,7 @@ int wifi_select(int slot) {
 }
 
 void wifi_prefer(int slot) {
-  if (slot >= 1 && slot <= MAX_PROFILE && sceUtilityCheckNetParam(slot) == 0) {
+  if (slot >= 1 && slot <= WIFI_MAX_SAVED && sceUtilityCheckNetParam(slot) == 0) {
     chosen_slot = slot;
   }
 }
@@ -215,7 +214,7 @@ int wifi_ensure(void) {
     explicit_choice = 0;
     return -1;
   }
-  for (int profile = 1; profile <= MAX_PROFILE; profile++) {
+  for (int profile = 1; profile <= WIFI_MAX_SAVED; profile++) {
     if (
       profile != preferred && sceUtilityCheckNetParam(profile) == 0 && try_profile(profile) == 0
     ) {

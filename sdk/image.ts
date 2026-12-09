@@ -39,8 +39,9 @@ const BYTES_PER_PIXEL_WITH_ALPHA = 4;
 const FNV_PRIME = 16_777_619;
 const FNV_SEEDS = [2_166_136_261, 3_735_928_559] as const;
 const DEFAULT_MEMORY_BUDGET = 4 * 1024 * 1024;
-// How long a RemoteImage's src has to stay before a picture not in memory is read or requested. Reading the card
-// and writing a request each hold the frame for tens of ms on a PSP, rows flicked past in a list skip both.
+// How long a RemoteImage's src has to stay before a picture not in memory is read or
+// requested. Reading the card and writing a request each hold the frame for tens of ms on a
+// PSP, rows flicked past in a list skip both.
 const SETTLE_SECONDS = 0.15;
 const nothing = (): void => {};
 
@@ -56,11 +57,13 @@ export interface ImageOptions extends Pick<
   */
   maxSide?: number;
   /**
-  Texture format. `auto`, the default, picks `rgba8888` for images with transparency and `rgb565` for the rest.
+  Texture format. `auto`, the default, picks `rgba8888` for images with transparency and
+  `rgb565` for the rest.
   */
   pixels?: 'auto' | 'rgb565' | 'rgba8888';
   /**
-  Keeps the decoded texture on the Memory Stick and reuses it for the same URL and options. Defaults to true.
+  Keeps the decoded texture on the Memory Stick and reuses it for the same URL and options.
+  Defaults to true.
   */
   cache?: boolean;
 }
@@ -74,8 +77,6 @@ export interface RemoteTexture extends TextureResource {
   readonly imageWidth: number;
   readonly imageHeight: number;
 }
-
-const inFlight = new Map<string, Promise<void>>();
 
 /**
 An uploaded texture shared by everyone showing the same image. It stays in
@@ -168,6 +169,7 @@ function readTexture(path: string): Uint8Array | undefined {
     : undefined;
 }
 
+// Runs once per key at a time: `residentTexture` shares one upload among its callers.
 async function cached(
   key: string,
   download: (target: string) => Promise<void>
@@ -175,20 +177,8 @@ async function cached(
   const path = `${CACHE_DIRECTORY}/${key}.img`;
   const stored = readTexture(path);
   if (stored) return stored;
-  const running = inFlight.get(key);
-  if (running) await running;
-  else {
-    const loading = (async () => {
-      mkdirSync(CACHE_DIRECTORY);
-      await download(path);
-    })();
-    inFlight.set(key, loading);
-    try {
-      await loading;
-    } finally {
-      inFlight.delete(key);
-    }
-  }
+  mkdirSync(CACHE_DIRECTORY);
+  await download(path);
   const bytes = readTexture(path);
   if (!bytes) throw new NetError('image');
   return bytes;
@@ -386,10 +376,10 @@ export function RemoteImage(properties: RemoteImageProperties): JSX.Element {
     { equals: false }
   );
   const slot = createResourceSlot<RemoteTexture>(() => setState(slot.state()));
-  const shown = { texture: undefined as RemoteTexture | undefined };
+  let shown: RemoteTexture | undefined;
   const release = (): void => {
-    if (shown.texture) releaseImage(shown.texture);
-    shown.texture = undefined;
+    if (shown) releaseImage(shown);
+    shown = undefined;
   };
   let settle = nothing;
   createEffect(() => {
@@ -411,7 +401,7 @@ export function RemoteImage(properties: RemoteImageProperties): JSX.Element {
       void (async () => {
         try {
           const texture = await fetchImage(source, options);
-          if (slot.resolve(ticket, texture)) shown.texture = texture;
+          if (slot.resolve(ticket, texture)) shown = texture;
           else releaseImage(texture);
         } catch (error) {
           slot.reject(ticket, error);

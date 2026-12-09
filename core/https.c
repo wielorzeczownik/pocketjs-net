@@ -24,6 +24,7 @@
 #define HTTPS_SCHEME "https://"
 #define MICROSECONDS_PER_MILLISECOND 1000
 #define USER_AGENT_BYTES 256
+#define STATUS_LINE_PREFIX "HTTP/"
 // Above the 8 KiB of the PocketJS contract because Google sends more than that.
 #define MAX_RESPONSE_HEAD_BYTES (16 * 1024)
 
@@ -129,7 +130,10 @@ static size_t on_header(char *bytes, size_t size, size_t count, void *context) {
   transfer *exchange = context;
   size_t length = size * count;
   remember_tls_version(exchange->response);
-  if (length >= 5 && memcmp(bytes, "HTTP/", 5) == 0) {
+  if (
+    length >= sizeof STATUS_LINE_PREFIX - 1 &&
+    memcmp(bytes, STATUS_LINE_PREFIX, sizeof STATUS_LINE_PREFIX - 1) == 0
+  ) {
     exchange->response->head_length = 0;
   }
   if (length > sizeof head_buffer - exchange->response->head_length) {
@@ -149,7 +153,8 @@ static https_error map_error(CURLcode result, const transfer *exchange) {
   case CURLE_FILESIZE_EXCEEDED:
     return HTTPS_ERROR_RESPONSE_TOO_LARGE;
   case CURLE_UNSUPPORTED_PROTOCOL:
-    return exchange->response->status >= 300 && exchange->response->status < 400
+    return exchange->response->status >= HTTP_FIRST_REDIRECT_STATUS &&
+               exchange->response->status < HTTP_FIRST_CLIENT_ERROR_STATUS
              ? HTTPS_ERROR_REDIRECT
              : HTTPS_ERROR_INVALID_REQUEST;
   case CURLE_URL_MALFORMAT:

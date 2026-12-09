@@ -7,6 +7,7 @@
 #define FIRMWARE_MINOR_SHIFT 16U
 #define FIRMWARE_REVISION_SHIFT 8U
 #define FIRMWARE_FIELD_MASK 0xffU
+#define FIRMWARE_TEXT_BYTES 16
 
 static const char *const MODELS[] = {
   "PSP-1000",
@@ -64,7 +65,7 @@ char *device_user_agent(
   char *out,
   size_t size
 ) {
-  char firmware_text[16];
+  char firmware_text[FIRMWARE_TEXT_BYTES];
   const char *board = device_board_name(model);
   snprintf(
     out,

@@ -1,0 +1,3 @@
+InheritParentConfig: true
+# Expected values in assertions read better as literals than as names.
+Checks: -readability-magic-numbers
