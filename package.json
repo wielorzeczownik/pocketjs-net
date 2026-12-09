@@ -2,6 +2,17 @@
   "name": "@wielorzeczownik/pocketjs-net",
   "version": "2.0.1",
   "description": "HTTPS and HTTP for PocketJS apps on the PSP",
+  "keywords": [
+    "psp",
+    "playstation-portable",
+    "homebrew",
+    "pocketjs",
+    "https",
+    "fetch",
+    "mbedtls",
+    "wifi",
+    "image"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",
