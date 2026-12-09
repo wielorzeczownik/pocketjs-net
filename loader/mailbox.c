@@ -308,7 +308,13 @@ static void remember_slot(int slot) {
 
 static int join_network(void) {
   publish_wifi_status();
+  u64 started = (u64)sceKernelGetSystemTimeWide();
   int result = wifi_ensure();
+  log_line(
+    "join: %s in %ums\n",
+    result ? "failed" : "ok",
+    (unsigned)(((u64)sceKernelGetSystemTimeWide() - started) / MICROSECONDS_PER_MILLISECOND)
+  );
   snprintf(wifi_error, sizeof wifi_error, "%s", result ? "connection failed" : "");
   if (!result) {
     wifi_status status;
@@ -460,6 +466,11 @@ void mailbox_run(int network_ok) {
     wifi_prefer(remembered_slot);
   }
   publish_wifi_status();
+  // Joining takes seconds, so it starts while the app boots instead of holding up its first
+  // request.
+  if (network_ok && saved_count > 0) {
+    join_network();
+  }
   u64 last_activity = (u64)sceKernelGetSystemTimeWide();
   u64 last_status = last_activity;
   for (;;) {
