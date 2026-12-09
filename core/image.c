@@ -39,6 +39,7 @@ typedef struct {
   unsigned bytes_per_pixel;
   unsigned rows_written;
   unsigned char *texture;
+  unsigned char *row_rgba;
 } writer;
 
 static unsigned power_of_two_at_least(unsigned value) {
@@ -98,9 +99,14 @@ writer_begin(writer *output, unsigned width, unsigned height, int has_alpha, uns
   output->size.texture_width = power_of_two_at_least(output->size.width);
   output->size.texture_height = power_of_two_at_least(output->size.height);
   // Every small write or seek on the Memory Stick costs milliseconds, so the texture is built in
-  // memory and written once.
-  output->texture = calloc(output->size.texture_height, row_bytes(output));
-  return output->texture ? IMAGE_OK : IMAGE_NO_MEMORY;
+  // memory and written once. The source row being decoded sits right after it.
+  size_t texture_bytes = (size_t)output->size.texture_height * row_bytes(output);
+  output->texture = calloc(1, texture_bytes + ((size_t)width * RGBA_BYTES));
+  if (!output->texture) {
+    return IMAGE_NO_MEMORY;
+  }
+  output->row_rgba = output->texture + texture_bytes;
+  return IMAGE_OK;
 }
 
 static image_error writer_finish(const writer *output) {
@@ -175,14 +181,12 @@ static void jpeg_quiet(j_common_ptr information, int level) {
 static image_error decode_jpeg(FILE *source, writer *output, unsigned max_side) {
   struct jpeg_decompress_struct information;
   struct jpeg_failure failure;
-  unsigned char *volatile rgba = NULL;
   volatile image_error result = IMAGE_OK;
   information.err = jpeg_std_error(&failure.manager);
   failure.manager.error_exit = jpeg_fail;
   failure.manager.emit_message = jpeg_quiet;
   if (setjmp(failure.jump)) {
     jpeg_destroy_decompress(&information);
-    free(rgba);
     return result == IMAGE_OK ? IMAGE_INVALID : result;
   }
   jpeg_create_decompress(&information);
@@ -205,21 +209,16 @@ static image_error decode_jpeg(FILE *source, writer *output, unsigned max_side) 
   information.out_color_space = JCS_EXT_RGBA;
   jpeg_start_decompress(&information);
   result = writer_begin(output, information.output_width, information.output_height, 0, max_side);
-  rgba = result == IMAGE_OK ? malloc((size_t)information.output_width * RGBA_BYTES) : NULL;
-  if (result == IMAGE_OK && !rgba) {
-    result = IMAGE_NO_MEMORY;
-  }
   while (result == IMAGE_OK && information.output_scanline < information.output_height) {
     unsigned row = information.output_scanline;
-    JSAMPROW rows[1] = {rgba};
+    JSAMPROW rows[1] = {output->row_rgba};
     jpeg_read_scanlines(&information, rows, 1);
-    writer_put_row(output, row, rgba);
+    writer_put_row(output, row, output->row_rgba);
   }
   if (result == IMAGE_OK) {
     jpeg_finish_decompress(&information);
   }
   jpeg_destroy_decompress(&information);
-  free(rgba);
   return result;
 }
 
@@ -236,7 +235,6 @@ static void png_quiet(png_structp png, png_const_charp message) {
 static image_error decode_png(FILE *source, writer *output, unsigned max_side) {
   png_structp png = png_create_read_struct(PNG_LIBPNG_VER_STRING, NULL, png_fail, png_quiet);
   png_infop information = png ? png_create_info_struct(png) : NULL;
-  unsigned char *volatile rgba = NULL;
   volatile image_error result = IMAGE_OK;
   if (!information) {
     png_destroy_read_struct(&png, NULL, NULL);
@@ -244,7 +242,6 @@ static image_error decode_png(FILE *source, writer *output, unsigned max_side) {
   }
   if (setjmp(png_jmpbuf(png))) {
     png_destroy_read_struct(&png, &information, NULL);
-    free(rgba);
     return result == IMAGE_OK ? IMAGE_INVALID : result;
   }
   png_set_user_limits(png, IMAGE_MAX_SOURCE_SIDE, IMAGE_MAX_SOURCE_SIDE);
@@ -271,16 +268,11 @@ static image_error decode_png(FILE *source, writer *output, unsigned max_side) {
     return IMAGE_UNSUPPORTED;
   }
   result = writer_begin(output, width, height, has_alpha, max_side);
-  rgba = result == IMAGE_OK ? malloc((size_t)width * RGBA_BYTES) : NULL;
-  if (result == IMAGE_OK && !rgba) {
-    result = IMAGE_NO_MEMORY;
-  }
   for (unsigned row = 0; result == IMAGE_OK && row < height; row++) {
-    png_read_row(png, rgba, NULL);
-    writer_put_row(output, row, rgba);
+    png_read_row(png, output->row_rgba, NULL);
+    writer_put_row(output, row, output->row_rgba);
   }
   png_destroy_read_struct(&png, &information, NULL);
-  free(rgba);
   return result;
 }
 
@@ -351,13 +343,14 @@ gif_first_frame(GifFileType *gif, int transparent, writer *output, unsigned max_
   image_error result =
     writer_begin(output, width, height, transparent != NO_TRANSPARENT_COLOR, max_side);
   GifPixelType *indices = result == IMAGE_OK ? malloc(width) : NULL;
-  unsigned char *rgba = indices ? malloc((size_t)width * RGBA_BYTES) : NULL;
-  if (result == IMAGE_OK && !rgba) {
+  if (result == IMAGE_OK && !indices) {
     result = IMAGE_NO_MEMORY;
   }
   const gif_pass *passes = gif->Image.Interlace ? INTERLACED_PASSES : SEQUENTIAL_PASSES;
   size_t pass_count = gif->Image.Interlace ? sizeof INTERLACED_PASSES / sizeof INTERLACED_PASSES[0]
                                            : sizeof SEQUENTIAL_PASSES / sizeof SEQUENTIAL_PASSES[0];
+  // image_convert frees the writer's texture, which the analyzer loses track of in this loop.
+  // NOLINTBEGIN(clang-analyzer-unix.Malloc)
   for (size_t pass = 0; result == IMAGE_OK && pass < pass_count; pass++) {
     const gif_pass *current = &passes[pass];
     for (unsigned row = current->first_row; result == IMAGE_OK && row < height;
@@ -366,12 +359,12 @@ gif_first_frame(GifFileType *gif, int transparent, writer *output, unsigned max_
         result = IMAGE_INVALID;
         break;
       }
-      expand_palette(palette, transparent, indices, width, rgba);
-      writer_put_row(output, row, rgba);
+      expand_palette(palette, transparent, indices, width, output->row_rgba);
+      writer_put_row(output, row, output->row_rgba);
     }
   }
+  // NOLINTEND(clang-analyzer-unix.Malloc)
   free(indices);
-  free(rgba);
   return result;
 }
 
