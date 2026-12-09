@@ -1,3 +1,4 @@
+#include "files.h"
 #include "https.h"
 #include "log.h"
 #include "mailbox.h"
@@ -14,12 +15,16 @@ PSP_HEAP_SIZE_KB(2048);
 // A PBP header ends with the offsets of its eight sections, DATA.PSAR being the last one.
 #define PBP_HEADER_BYTES 40
 #define PBP_RUNTIME_OFFSET_FIELD 36
-#define SAVE_ROOT "ms0:/PSP/SAVEDATA/POCKETJS/"
-#define MAX_PATH 256
+#define SAVE_PARENT "ms0:/PSP/SAVEDATA"
+#define SAVE_ROOT SAVE_PARENT "/POCKETJS"
+#define RUNTIME_FILE "runtime.prx"
 #define BYTES_PER_KIB 1024
-#define DEFAULT_FILE_MODE 0777
-// Near the bottom of the user range (111), under every PocketJS thread, a TLS handshake or an image decode takes a
-// second or more of CPU, and gets it only while the runtime waits for the next frame, so frames stay smooth.
+#define DATA_DIRECTORY_BYTES 128
+#define FOLDER_BYTES 64
+#define COPY_CHUNK_BYTES (64 * BYTES_PER_KIB)
+// Near the bottom of the user range (111), under every PocketJS thread. A TLS handshake or an
+// image decode takes a second or more of CPU, and gets it only while the runtime waits for the
+// next frame, so frames stay smooth.
 #define NETWORK_PRIORITY 100
 
 static void log_memory(const char *when) {
@@ -51,10 +56,8 @@ static int folder_of(const char *program_path, char *out, size_t size) {
 
 static void create_data_directory(const char *data_directory) {
   char path[MAX_PATH];
-  snprintf(path, sizeof path, "ms0:/PSP/SAVEDATA");
-  sceIoMkdir(path, DEFAULT_FILE_MODE);
-  snprintf(path, sizeof path, "ms0:/PSP/SAVEDATA/POCKETJS");
-  sceIoMkdir(path, DEFAULT_FILE_MODE);
+  sceIoMkdir(SAVE_PARENT, DEFAULT_FILE_MODE);
+  sceIoMkdir(SAVE_ROOT, DEFAULT_FILE_MODE);
   snprintf(path, sizeof path, "%s", data_directory);
   size_t length = strlen(path);
   if (length && path[length - 1] == '/') {
@@ -62,9 +65,6 @@ static void create_data_directory(const char *data_directory) {
   }
   sceIoMkdir(path, DEFAULT_FILE_MODE);
 }
-
-#define RUNTIME_FILE "runtime.prx"
-#define COPY_CHUNK_BYTES (64 * BYTES_PER_KIB)
 
 static SceSize file_size(SceUID file) {
   SceOff end = sceIoLseek(file, 0, PSP_SEEK_END);
@@ -95,10 +95,10 @@ static int copy_to_file(SceUID source, SceSize size, const char *path) {
   return result;
 }
 
-// pocket pack rewrites only PARAM.SFO and ICON0, so the runtime survives in DATA.PSAR. Real firmware refuses
-// sceKernelLoadModuleByID on a Memory Stick file (PROHIBIT_LOADMODULE_DEVICE; PPSSPP allows it), so the runtime is
-// copied to the data directory and loaded by path. The copy is redone when its size differs, which a new runtime's
-// does in practice.
+// pocket pack rewrites only PARAM.SFO and ICON0, so the runtime survives in DATA.PSAR. Real
+// firmware refuses sceKernelLoadModuleByID on a Memory Stick file (PROHIBIT_LOADMODULE_DEVICE;
+// PPSSPP allows it), so the runtime is copied to the data directory and loaded by path. The copy
+// is redone when its size differs, which a new runtime's does in practice.
 static int extract_runtime(const char *program_path, const char *runtime_path) {
   unsigned char header[PBP_HEADER_BYTES];
   unsigned offset = 0;
@@ -147,13 +147,13 @@ static int start_runtime(const char *program_path, const char *data_directory) {
 
 int main(int argument_count, char **arguments) {
   static char log_path[MAX_PATH];
-  static char data_directory[128];
-  char folder[64];
+  static char data_directory[DATA_DIRECTORY_BYTES];
+  char folder[FOLDER_BYTES];
   if (argument_count < 1 || folder_of(arguments[0], folder, sizeof folder)) {
     sceKernelExitGame();
     return 0;
   }
-  snprintf(data_directory, sizeof data_directory, SAVE_ROOT "%s/", folder);
+  snprintf(data_directory, sizeof data_directory, SAVE_ROOT "/%s/", folder);
   snprintf(log_path, sizeof log_path, "%snet.log", data_directory);
   create_data_directory(data_directory);
   log_set_path(log_path);

@@ -1,4 +1,6 @@
-import { file, renameSync, write } from '@pocketjs/framework/fs';
+import { file } from '@pocketjs/framework/fs';
+
+import { networkPath, writeAtomically } from './net';
 
 /**
 Connection state. `off` means the Wi-Fi switch on the console is off.
@@ -54,10 +56,11 @@ export interface WifiStatus {
 const statusCache: { latest?: WifiStatus } = {};
 
 function readStatus(): WifiStatus | undefined {
-  // The loader replaces the file by removing it and renaming a new one in, so even the existence check can fail
-  // mid-swap. An uncaught error in a frame stops a PocketJS app, so any failure here means "no new state".
+  // The loader replaces the file by removing it and renaming a new one in, so even the
+  // existence check can fail mid-swap. An uncaught error in a frame stops a PocketJS app,
+  // so any failure here means "no new state".
   try {
-    const status = file('net/wifi');
+    const status = file(networkPath('wifi'));
     return status.exists() ? (status.json() as WifiStatus) : undefined;
   } catch {
     return undefined;
@@ -77,10 +80,10 @@ export const wifi = {
   },
 
   /**
-  Connects to the network in this slot. If it fails, later requests try it first, then the other saved networks.
+  Connects to the network in this slot. If it fails, later requests try it first, then the
+  other saved networks.
   */
   connect(slot: number): void {
-    write('net/connect.part', String(slot));
-    renameSync('net/connect.part', 'net/connect');
+    writeAtomically(networkPath('connect'), String(slot));
   },
 };

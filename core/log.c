@@ -1,10 +1,12 @@
 #include "log.h"
 
+#include "files.h"
+
 #include <pspkernel.h>
 #include <stdarg.h>
 #include <stdio.h>
 
-#define DEFAULT_FILE_MODE 0777
+#define LINE_BYTES 320
 
 static const char *log_path = "ms0:/mbed.log";
 
@@ -17,7 +19,7 @@ void log_reset(void) {
 }
 
 void log_line(const char *format, ...) {
-  char line[320];
+  char line[LINE_BYTES];
   va_list arguments;
   va_start(arguments, format);
   int length = vsnprintf(line, sizeof line, format, arguments);

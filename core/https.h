@@ -2,6 +2,10 @@
 #define HTTPS_H
 #include <stddef.h>
 
+#define HTTP_FIRST_SUCCESS_STATUS 200
+#define HTTP_FIRST_REDIRECT_STATUS 300
+#define HTTP_FIRST_CLIENT_ERROR_STATUS 400
+
 typedef enum {
   HTTPS_OK = 0,
   HTTPS_ERROR_UNAVAILABLE,

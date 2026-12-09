@@ -4,6 +4,7 @@
 #include <time.h>
 
 #define MICROSECONDS_PER_SECOND 1000000ULL
+#define MICROSECONDS_PER_MILLISECOND 1000
 #define SECONDS_FROM_YEAR_1_TO_UNIX_EPOCH 62135596800ULL
 
 // libcglue returns only the seconds since midnight, which breaks certificate date checks.
@@ -19,5 +20,5 @@ time_t time(time_t *out) {
 }
 
 mbedtls_ms_time_t mbedtls_ms_time(void) {
-  return (mbedtls_ms_time_t)(sceKernelGetSystemTimeWide() / 1000);
+  return (mbedtls_ms_time_t)(sceKernelGetSystemTimeWide() / MICROSECONDS_PER_MILLISECOND);
 }

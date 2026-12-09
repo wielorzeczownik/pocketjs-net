@@ -17,9 +17,9 @@ import { createRoot } from 'solid-js';
 //   ready          exists while a loader serves this protocol
 //   wifi, connect  Wi-Fi status and the network choice
 const NETWORK_DIRECTORY = 'net/';
-// Each poll stats the Memory Stick from the frame loop. While the loader downloads or decodes, the card is busy and
-// a stat can hold the frame for tens of ms, so three polls a second: an answer waits a third of a second at most,
-// little next to a download.
+// Each poll stats the Memory Stick from the frame loop. While the loader downloads or
+// decodes, the card is busy and a stat can hold the frame for tens of ms, so three polls a
+// second: an answer waits a third of a second at most, little next to a download.
 const POLL_EVERY_FRAMES = 20;
 // Covers joining Wi-Fi in the loader (about 45 s), which happens before the deadline starts.
 const ANSWER_MARGIN_MS = 75_000;
@@ -77,12 +77,15 @@ export interface FetchOptions {
   */
   method?: NetMethod;
   /**
-  Request headers. `Host`, `Connection`, `Content-Length`, `Transfer-Encoding` and `Accept-Encoding` are refused.
-  `User-Agent` replaces the whole default, including the device and TLS details.
+  Request headers. `Host`, `Connection`, `Content-Length`, `Transfer-Encoding` and
+  `Accept-Encoding` are refused. `User-Agent` replaces the whole default, including the
+  device and TLS details.
   */
   headers?: Record<string, string>;
   /**
-  Replaces only the product at the start of the default User-Agent, the device and TLS details stay: `MyApp/2 (PSP-3000; 04g; 6.61) mbedTLS/3.6.7`. A `User-Agent` header takes precedence.
+  Replaces only the product at the start of the default User-Agent, the device and TLS
+  details stay: `MyApp/2 (PSP-3000; 04g; 6.61) mbedTLS/3.6.7`. A `User-Agent` header takes
+  precedence.
   */
   userAgentProduct?: string;
   /**
@@ -182,14 +185,29 @@ const abandoned = new Set<number>();
 const queue = { frames: 0, isPolling: false, nextId: 1 };
 
 /**
+Path of a file in the directory shared with the loader.
+*/
+export function networkPath(name: string): string {
+  return `${NETWORK_DIRECTORY}${name}`;
+}
+
+/**
+Writes a file the loader reads, under a temporary name first so it never sees half of it.
+*/
+export function writeAtomically(path: string, data: string | Uint8Array): void {
+  write(`${path}.part`, data);
+  renameSync(`${path}.part`, path);
+}
+
+/**
 Tells whether the app runs under the loader, which is what provides the network.
 */
 export function isNetworkAvailable(): boolean {
-  return existsSync(`${NETWORK_DIRECTORY}ready`);
+  return existsSync(networkPath('ready'));
 }
 
 function makeResponse(id: number, status: number, head: string): NetResponse {
-  const bodyPath = `${NETWORK_DIRECTORY}${id}.body`;
+  const bodyPath = outputPath(id, 'body');
   const headers: Record<string, string> = {};
   for (const line of head.split('\r\n').slice(1)) {
     const colon = line.indexOf(':');
@@ -199,10 +217,10 @@ function makeResponse(id: number, status: number, head: string): NetResponse {
         .trim();
     }
   }
-  const body = { isConsumed: false };
+  let isConsumed = false;
   const take = <T>(read: (path: string) => T): T => {
-    if (body.isConsumed) throw new NetError('other');
-    body.isConsumed = true;
+    if (isConsumed) throw new NetError('other');
+    isConsumed = true;
     const value = read(bodyPath);
     rmSync(bodyPath, { force: true });
     return value;
@@ -219,8 +237,8 @@ function makeResponse(id: number, status: number, head: string): NetResponse {
 }
 
 function removeOutputs(id: number): void {
-  rmSync(`${NETWORK_DIRECTORY}${id}.body`, { force: true });
-  rmSync(`${NETWORK_DIRECTORY}${id}.img`, { force: true });
+  rmSync(outputPath(id, 'body'), { force: true });
+  rmSync(outputPath(id, 'img'), { force: true });
 }
 
 function settle(request: Pending, resultPath: string): void {
@@ -247,14 +265,14 @@ function settle(request: Pending, resultPath: string): void {
 }
 
 function abandon(id: number): void {
-  rmSync(`${NETWORK_DIRECTORY}${id}.req`, { force: true });
-  rmSync(`${NETWORK_DIRECTORY}${id}.in`, { force: true });
+  rmSync(networkPath(`${id}.req`), { force: true });
+  rmSync(networkPath(`${id}.in`), { force: true });
   abandoned.add(id);
 }
 
 function sweepAbandoned(): void {
   for (const id of abandoned) {
-    const resultPath = `${NETWORK_DIRECTORY}${id}.res`;
+    const resultPath = networkPath(`${id}.res`);
     if (!existsSync(resultPath)) continue;
     rmSync(resultPath, { force: true });
     removeOutputs(id);
@@ -270,7 +288,7 @@ function poll(): void {
   sweepAbandoned();
   if (pending.length === 0) return;
   const request = pending[0];
-  const resultPath = `${NETWORK_DIRECTORY}${request.id}.res`;
+  const resultPath = networkPath(`${request.id}.res`);
   if (existsSync(resultPath)) {
     pending.shift();
     settle(request, resultPath);
@@ -296,7 +314,7 @@ function requestHeaders(options: FetchOptions): Record<string, string> {
 Path of a file the loader left for request `id`, such as `img` or `body`.
 */
 export function outputPath(id: number, kind: 'body' | 'img'): string {
-  return `${NETWORK_DIRECTORY}${id}.${kind}`;
+  return networkPath(`${id}.${kind}`);
 }
 
 /**
@@ -319,7 +337,7 @@ export function send(
     const id = queue.nextId;
     queue.nextId += 1;
     if (options.body !== undefined) {
-      write(`${NETWORK_DIRECTORY}${id}.in`, options.body);
+      write(networkPath(`${id}.in`), options.body);
     }
     const request = {
       method: options.method ?? 'GET',
@@ -330,12 +348,7 @@ export function send(
       maxBytes: options.maxBytes ?? 0,
       image: options.image,
     };
-    // Renamed once complete, so the loader never reads half a file.
-    write(`${NETWORK_DIRECTORY}${id}.part`, JSON.stringify(request));
-    renameSync(
-      `${NETWORK_DIRECTORY}${id}.part`,
-      `${NETWORK_DIRECTORY}${id}.req`
-    );
+    writeAtomically(networkPath(`${id}.req`), JSON.stringify(request));
     const previous =
       pending.length > 0 ? pending[pending.length - 1].giveUpAt : Date.now();
     const giveUpAt =
