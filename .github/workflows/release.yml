@@ -104,9 +104,13 @@ jobs:
       - name: Install native toolchain
         uses: ./.github/actions/native-toolchain
 
+      - name: Install LLVM
+        uses: awalsh128/cache-apt-pkgs-action@9b0ebd2696a96af6cadc7d8863f1facc97353a82 # v2.0.4
+        with:
+          packages: clang llvm
+
       - name: Install the PocketJS PSP toolchain
         run: |
-          sudo apt-get -o Acquire::Retries=5 install -y clang llvm
           echo "POCKETJS_LLVM_BIN=/usr/bin" >>"$GITHUB_ENV"
           echo "POCKET_NEXUS_CACHE_DIR=$RUNNER_TEMP/pocket-nexus" >>"$GITHUB_ENV"
           POCKET_NEXUS_CACHE_DIR="$RUNNER_TEMP/pocket-nexus" bun .pocketjs/tools/cli/bin.mjs target add psp
