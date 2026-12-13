@@ -1,0 +1,9 @@
+- name: c
+  color: '#555555'
+  description: 'C code, loader and native dependencies'
+- name: js
+  color: '#3178c6'
+  description: 'TypeScript SDK'
+- name: python
+  color: '#3572a5'
+  description: 'Python: Conan recipes'

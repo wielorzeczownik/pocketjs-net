@@ -1,0 +1,21 @@
+sync-labels: true
+autolabeler:
+  - labels: [documentation]
+    files: ['**/*.md']
+  - labels: [ci]
+    files: ['.github/workflows/**']
+  - labels: [tests]
+    files: ['tests/**']
+  - labels: [c]
+    files:
+      ['core/**', 'loader/**', 'tests/console/**', 'tests/unit/**', 'conan/**']
+  - labels: [js]
+    files: ['sdk/**', 'tests/sdk/**']
+  - labels: [python]
+    files: ['conan/**/*.py', 'pyproject.toml', 'uv.lock']
+  - labels: [enhancement]
+    title: ['/^feat(\(.*\))?!?:/']
+  - labels: [bug]
+    title: ['/^fix(\(.*\))?!?:/']
+  - labels: [breaking change]
+    title: ['/^[a-z]+(\(.*\))?!:/']
