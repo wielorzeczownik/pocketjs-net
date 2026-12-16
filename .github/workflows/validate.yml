@@ -142,7 +142,7 @@ jobs:
           echo "LLVM_PATH=$RUNNER_TEMP/LLVM-$LLVM_VERSION-Linux-X64" >>"$GITHUB_ENV"
 
       - name: Install native toolchain
-        uses: ./.github/actions/native-toolchain
+        uses: $/.github/actions/native-toolchain
 
       - name: Format check C
         run: git ls-files -z '*.c' '*.h' | xargs -0 "$LLVM_PATH/bin/clang-format" --dry-run -Werror
@@ -178,7 +178,7 @@ jobs:
           cache: npm
 
       - name: Clone PocketJS
-        uses: ./.github/actions/pocketjs
+        uses: $/.github/actions/pocketjs
 
       - name: Install dependencies
         run: npm ci

@@ -103,10 +103,10 @@ jobs:
           persist-credentials: false
 
       - name: Clone PocketJS
-        uses: ./.github/actions/pocketjs
+        uses: $/.github/actions/pocketjs
 
       - name: Install native toolchain
-        uses: ./.github/actions/native-toolchain
+        uses: $/.github/actions/native-toolchain
 
       - name: Install LLVM
         uses: awalsh128/cache-apt-pkgs-action@9b0ebd2696a96af6cadc7d8863f1facc97353a82 # v2.0.4
