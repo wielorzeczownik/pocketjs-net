@@ -18,6 +18,10 @@ env:
   # renovate: datasource=github-releases depName=llvm/llvm-project extractVersion=^llvmorg-(?<version>.+)$
   LLVM_VERSION: 23.1.7
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   checks:
     name: Checks
