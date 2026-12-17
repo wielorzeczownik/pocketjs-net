@@ -192,7 +192,7 @@ jobs:
 
   publish-release:
     name: Release
-    needs: [release-please, build-runtime, publish-npm]
+    needs: [release-please, publish-npm]
     if: ${{ !cancelled() && !failure() && needs.release-please.outputs.released == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
