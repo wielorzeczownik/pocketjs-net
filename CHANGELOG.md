@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.4](https://github.com/wielorzeczownik/pocketjs-net/compare/v2.0.3...v2.0.4) (2026-12-17)
+
+
+### Fixed
+
+* **deps:** lock file maintenance ([#91](https://github.com/wielorzeczownik/pocketjs-net/issues/91)) ([2fe8388](https://github.com/wielorzeczownik/pocketjs-net/commit/2fe8388079acd69a9ec1fb7c598e307981926573))
+
 ## [2.0.3](https://github.com/wielorzeczownik/pocketjs-net/compare/v2.0.2...v2.0.3) (2026-12-17)
 
 
