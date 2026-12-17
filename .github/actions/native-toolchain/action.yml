@@ -9,10 +9,16 @@ runs:
         large-packages: false
         docker-images: false
 
+    - name: Read runner image
+      id: image
+      shell: bash
+      run: echo "os=${ImageOS:?}" >>"$GITHUB_OUTPUT"
+
     - name: Install system packages
       uses: awalsh128/cache-apt-pkgs-action@9b0ebd2696a96af6cadc7d8863f1facc97353a82 # v2.0.4
       with:
-        packages: build-essential cmake pkgconf libreadline8 libusb-0.1-4 libgpgme11 libarchive-tools fakeroot
+        version: ${{ steps.image.outputs.os }}
+        packages: build-essential cmake pkgconf libreadline8t64 libusb-0.1-4 libgpgme45 libarchive-tools fakeroot
         execute_install_scripts: true
 
     - name: Install pspdev
@@ -44,7 +50,7 @@ runs:
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.conan2
-        key: conan-${{ runner.os }}-${{ hashFiles('conanfile.txt', 'conan/**', 'uv.lock') }}
+        key: conan-${{ runner.os }}-${{ steps.image.outputs.os }}-${{ hashFiles('conanfile.txt', 'conan/**', 'uv.lock') }}
 
     - name: Build native dependencies
       shell: bash
