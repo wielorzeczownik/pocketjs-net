@@ -9,7 +9,7 @@ unity/2.6.0#491bdaa725903d9cd01f15878c2790a0
 # renovate: datasource=custom.curl depName=curl
 libcurl/8.23.0@pocketjs/psp
 # renovate: datasource=custom.mozilla-ca depName=mozilla-ca
-ca-certificates/2026.11.05
+ca-certificates/2026.12.03
 
 [options]
 mbedtls/*:with_zlib=False

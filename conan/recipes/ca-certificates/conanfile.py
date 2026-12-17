@@ -8,7 +8,7 @@ from conan import ConanFile
 class CaCertificatesConan(ConanFile):
     name = "ca-certificates"
     # renovate: datasource=custom.mozilla-ca depName=mozilla-ca
-    version = "2026.11.05"
+    version = "2026.12.03"
     description = "Mozilla root certificates, curl's extract of certdata.txt"
     license = "MPL-2.0"
     url = "https://curl.se/docs/caextract.html"
