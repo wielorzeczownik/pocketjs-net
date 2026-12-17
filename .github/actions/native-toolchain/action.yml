@@ -18,7 +18,7 @@ runs:
       uses: awalsh128/cache-apt-pkgs-action@9b0ebd2696a96af6cadc7d8863f1facc97353a82 # v2.0.4
       with:
         version: ${{ steps.image.outputs.os }}
-        packages: build-essential cmake pkgconf libreadline8 libusb-0.1-4 libgpgme11 libarchive-tools fakeroot
+        packages: build-essential cmake pkgconf libreadline8t64 libusb-0.1-4 libgpgme45 libarchive-tools fakeroot
         execute_install_scripts: true
 
     - name: Install pspdev
