@@ -11,14 +11,16 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # renovate: datasource=github-releases depName=rhysd/actionlint extractVersion=^v(?<version>.+)$
-  ACTIONLINT_VERSION: 1.7.12
   # renovate: datasource=npm depName=prettier
   PRETTIER_VERSION: 3.10.2
   # renovate: datasource=github-releases depName=astral-sh/uv
   UV_VERSION: 0.13.14
   # renovate: datasource=github-releases depName=llvm/llvm-project extractVersion=^llvmorg-(?<version>.+)$
   LLVM_VERSION: 23.1.7
+
+defaults:
+  run:
+    shell: bash
 
 jobs:
   checks:
@@ -27,7 +29,7 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
-      pull-requests: read
+      pull-requests: read # paths-filter lists the files of the PR
     outputs:
       c: ${{ steps.filter.outputs.c }}
       js: ${{ steps.filter.outputs.js }}
@@ -91,10 +93,7 @@ jobs:
 
       - name: Lint workflows
         if: ${{ !cancelled() && steps.filter.outputs.workflows == 'true' }}
-        uses: raven-actions/actionlint@b2c081142d48083ced1b35912160cab58b91b816 # v2.3.0
-        with:
-          version: ${{ env.ACTIONLINT_VERSION }}
-          shellcheck: true
+        uses: jdx/jactionlint@a802612e0846e690cda57bfdd3113b53cf4683a2 # v2.7.2
 
       - name: Format check
         if: ${{ !cancelled() && steps.filter.outputs.format == 'true' }}
@@ -143,7 +142,7 @@ jobs:
           echo "LLVM_PATH=$RUNNER_TEMP/LLVM-$LLVM_VERSION-Linux-X64" >>"$GITHUB_ENV"
 
       - name: Install native toolchain
-        uses: ./.github/actions/native-toolchain
+        uses: $/.github/actions/native-toolchain
 
       - name: Format check C
         run: git ls-files -z '*.c' '*.h' | xargs -0 "$LLVM_PATH/bin/clang-format" --dry-run -Werror
@@ -179,10 +178,10 @@ jobs:
           cache: npm
 
       - name: Clone PocketJS
-        uses: ./.github/actions/pocketjs
+        uses: $/.github/actions/pocketjs
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --ignore-scripts
 
       - name: Link PocketJS
         run: make setup

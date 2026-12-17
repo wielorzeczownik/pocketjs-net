@@ -24,4 +24,4 @@ runs:
     - name: Install PocketJS dependencies
       shell: bash
       working-directory: .pocketjs
-      run: bun install --frozen-lockfile
+      run: bun install --frozen-lockfile --ignore-scripts

@@ -24,7 +24,7 @@ CI runs these on every pull request. You don't have to run them all locally, sin
 
 ```bash
 make check   # format-check, lint, test, analyze, build, typecheck, typecheck-python
-actionlint
+jactionlint
 ```
 
 `make format` and `npm run fix` fix what they can on their own.
