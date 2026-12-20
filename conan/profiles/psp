@@ -13,7 +13,7 @@ libwebp/*:build_type=MinSizeRel
 [conf]
 tools.cmake.cmaketoolchain:user_toolchain=["{{ os.getenv('PSPDEV') }}/psp/share/pspdev.cmake"]
 tools.build:defines=["MBEDTLS_USER_CONFIG_FILE=<mbedtls_psp.h>"]
-tools.build:cflags=["-I{{ profile_dir }}/../../core/config"]
+tools.build:cflags=["-I{{ profile_dir }}/../../core/config", "-ffile-prefix-map={{ os.getenv('CONAN_HOME', os.path.expanduser('~/.conan2')) }}/p/b=."]
 libwebp/*:tools.cmake.cmaketoolchain:extra_variables={"WEBP_USE_THREAD": "OFF", "CMAKE_PROJECT_INCLUDE": "{{ profile_dir }}/../cmake/without-position-independent-code.cmake"}
 
 [options]
