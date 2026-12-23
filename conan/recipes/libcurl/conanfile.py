@@ -22,7 +22,7 @@ class LibcurlPspConan(ConanFile):
 
     def requirements(self) -> None:
         self.requires(
-            "mbedtls/3.6.7#e9b5ee6d3689f23773c80abff798456e",
+            "mbedtls/3.6.8@_/_#c1f8eaf47916dcd4b18bc5d2a59ce5c5",
             transitive_headers=True,
         )
         self.requires("zlib/1.3.2#1cb806da49011867778ffb6ac7190fcb")
