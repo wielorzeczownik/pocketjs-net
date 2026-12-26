@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.0.6](https://github.com/wielorzeczownik/pocketjs-net/compare/v2.0.5...v2.0.6) (2026-12-26)
+
+
+### Fixed
+
+* **deps:** lock file maintenance ([#105](https://github.com/wielorzeczownik/pocketjs-net/issues/105)) ([173c65e](https://github.com/wielorzeczownik/pocketjs-net/commit/173c65e059770ebae75c5a2dcac3dc4d7d16432d))
+* **deps:** update dependency mbedtls to v3.6.8 ([#106](https://github.com/wielorzeczownik/pocketjs-net/issues/106)) ([817de0c](https://github.com/wielorzeczownik/pocketjs-net/commit/817de0cef31740d67ee7a07c3fe330e10fc6e8e6))
+
 ## [2.0.5](https://github.com/wielorzeczownik/pocketjs-net/compare/v2.0.4...v2.0.5) (2026-12-20)
 
 
