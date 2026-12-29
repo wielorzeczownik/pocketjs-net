@@ -10,7 +10,7 @@ from conan import ConanFile
 class LibcurlPspConan(ConanFile):
     name = "libcurl"
     # renovate: datasource=custom.curl depName=curl
-    version = "8.23.0"
+    version = "8.24.0"
     user = "pocketjs"
     channel = "psp"
     description = "libcurl, HTTPS only, over Mbed TLS"
