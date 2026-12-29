@@ -33,7 +33,7 @@
     "THIRD_PARTY_LICENSES"
   ],
   "peerDependencies": {
-    "@pocketjs/framework": "0.17.0",
+    "@pocketjs/framework": "0.18.0",
     "solid-js": "2.0.6"
   },
   "scripts": {
