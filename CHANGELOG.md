@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.0.7](https://github.com/wielorzeczownik/pocketjs-net/compare/v2.0.6...v2.0.7) (2026-12-29)
+
+
+### Fixed
+
+* **deps:** lock file maintenance ([#119](https://github.com/wielorzeczownik/pocketjs-net/issues/119)) ([908fbe6](https://github.com/wielorzeczownik/pocketjs-net/commit/908fbe6c01c757b9016b63a7c0d700f53e909230))
+* **deps:** update dependency solid-js to v2.0.6 ([#112](https://github.com/wielorzeczownik/pocketjs-net/issues/112)) ([03b7d78](https://github.com/wielorzeczownik/pocketjs-net/commit/03b7d7842eb33041850f6466fe63a01c614b7714))
+* **deps:** update pocketjs to v0.18.0 ([#116](https://github.com/wielorzeczownik/pocketjs-net/issues/116)) ([b116701](https://github.com/wielorzeczownik/pocketjs-net/commit/b116701f3f0b6b43cec92ed4e24ef51c44efc226))
+
 ## [2.0.6](https://github.com/wielorzeczownik/pocketjs-net/compare/v2.0.5...v2.0.6) (2026-12-26)
 
 
